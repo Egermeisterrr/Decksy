@@ -4,7 +4,7 @@
 
 ## Related issue
 
-<!-- Use Closes #123 for a finished issue or Refs #123 for partial work. Remove this hint. -->
+<!-- Use Closes #N for a fully implemented issue or Refs #N for partial work. N must be the actual GitHub issue number, never a local Dxx identifier. Remove this hint. -->
 
 ## Changes
 
