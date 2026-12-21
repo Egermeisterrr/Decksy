@@ -4,44 +4,26 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import dev.egermeister.decksy.ui.theme.DecksyTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import dagger.hilt.android.AndroidEntryPoint
+import dev.egermeister.decksy.domain.BundledDeck
+import dev.egermeister.decksy.presentation.LaunchScreen
+import javax.inject.Inject
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject
+    lateinit var bundledDeck: BundledDeck
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            DecksyTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
+            val deckAvailable by produceState<Boolean?>(initialValue = null) {
+                value = bundledDeck.isAvailable()
             }
+            LaunchScreen(appName = getString(R.string.app_name), deckAvailable = deckAvailable)
         }
-    }
-}
-
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    DecksyTheme {
-        Greeting("Android")
     }
 }

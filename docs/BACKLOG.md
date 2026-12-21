@@ -4,8 +4,8 @@ The [issue index](ISSUES.md) tracks infrastructure, MVP and release work. The it
 
 ## After MVP acceptance
 
-- Publish a signed APK with a controlled release tag and checksum. Verify installation and upgrades first.
-- Write the public README only after the MVP works. Include real light and dark screenshots, features, known limits, architecture, build instructions, CI badges and the download link when published.
+- Step 9 ([#18](https://github.com/Egermeisterrr/Decksy/issues/18)) covers the signed APK and public README. Verify installation and upgrades before the owner publishes the tagged APK and checksum.
+- Write the README after MVP acceptance. Include real light and dark screenshots, features, known limits, architecture, build instructions, CI badges and the download link when published.
 
 ## Deck management
 

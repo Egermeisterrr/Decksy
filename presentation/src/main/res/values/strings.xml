@@ -1,0 +1,4 @@
+<resources>
+    <string name="bundled_deck_name">Everyday English</string>
+    <string name="bundled_deck_unavailable">The bundled deck is unavailable.</string>
+</resources>

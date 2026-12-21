@@ -23,4 +23,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Decksy"
-include(":app")
+include(":app", ":presentation", ":domain", ":data")
