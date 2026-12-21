@@ -10,7 +10,12 @@ python3 scripts/validate_dictionary.py
 python3 -m unittest discover -s scripts
 ```
 
-The dictionary check needs Python 3.9 or newer and uses the standard library. Pass a file path to validate another candidate against the bundled v1 contract.
+The dictionary check needs Python 3.9 or newer and uses the standard library. Pass a file path to validate another candidate. Version 1 retains the approved count and distributions; newer positive versions may change editorial counts but retain card validation. `scripts/dictionary_versions.json` pins the approved v1 content digest (including IDs and array order). Never replace an approved digest to permit a content edit: increase the deck version instead. CI also compares the candidate with the dictionary at the PR base or the previous main revision and rejects same-version content changes and version downgrades. To run that comparison locally:
+
+```sh
+git show origin/main:data/src/main/assets/decksy_everyday_english.json > /tmp/decksy-previous.json
+python3 scripts/validate_dictionary.py --baseline /tmp/decksy-previous.json
+```
 
 | Check | Local reports or outputs |
 |---|---|
@@ -22,7 +27,7 @@ The dictionary check needs Python 3.9 or newer and uses the standard library. Pa
 
 Detekt and ktlint inspect checked-in Kotlin sources. Android Lint runs for the app and both Android libraries. Generated build output is outside the static source checks. Fix findings at the source. When a rule needs an exception, scope it to the relevant declaration and explain why in code. Keep the checks free of baselines.
 
-On an emulator or device, run `./gradlew :data:connectedDebugAndroidTest :app:connectedDebugAndroidTest`. The data tests use isolated Room databases for import, restart, validation, rollback and update checks. The app launch test exercises the production Hilt binding and the packaged asset. Preferences DataStore tests run with `:data:testDebugUnitTest` using temporary files.
+On an emulator or device, run `./gradlew :data:connectedDebugAndroidTest :app:connectedDebugAndroidTest`. The data tests use isolated Room databases for import, restart, validation, rollback and update checks, plus training plans, duplicate/concurrent intents, midnight and zone changes, goal snapshots, cancellation, exclusion Undo and daily credit beyond the goal. Pure repetition, selection and streak tests run with `:domain:test`. The app launch test exercises the production Hilt binding and the packaged asset. Preferences DataStore tests run with `:data:testDebugUnitTest` using temporary files.
 
 ## Hosted checks and review
 

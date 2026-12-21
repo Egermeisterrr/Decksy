@@ -64,8 +64,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Validate bundled dictionary
-        run: python3 scripts/validate_dictionary.py
+          fetch-depth: 0
+      - name: Validate bundled dictionary against shipped content
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          git show "$BASE_SHA:data/src/main/assets/decksy_everyday_english.json" > "$RUNNER_TEMP/previous-deck.json"
+          python3 scripts/validate_dictionary.py --baseline "$RUNNER_TEMP/previous-deck.json"
       - name: Test dictionary validation
         if: success() || failure()
         run: python3 -m unittest discover -s scripts
