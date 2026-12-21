@@ -1,4 +1,4 @@
-package dev.egermeister.decksy.ui.theme
+package dev.egermeister.decksy.presentation.theme
 
 import androidx.compose.ui.graphics.Color
 

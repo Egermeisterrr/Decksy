@@ -1,8 +1,8 @@
 # Android architecture
 
-## Baseline and target
+## Modules and target responsibilities
 
-The initial project includes only `:app` with namespace and application ID `dev.egermeister.decksy`, minSdk 29, compile/target 37, Java language level 11 and an existing version catalog. These describe the initial commit. Resolve the Gradle runtime JDK separately from bytecode compatibility. Validate plugin compatibility before upgrades. The structure below is the implementation target.
+The application uses namespace and application ID `dev.egermeister.decksy`, minSdk 29, compile/target 37 and JVM bytecode level 11. See [build and verification](BUILD.md) for the Gradle runtime JDK and CI. The table describes the responsibilities of the four modules as the MVP is built.
 
 | Gradle module | Dependencies inside Decksy | Responsibility |
 |---|---|---|
@@ -12,6 +12,8 @@ The initial project includes only `:app` with namespace and application ID `dev.
 | `:data` Android library | domain | Room, DataStore, Kotlinx Serialization, seed assets, repository bindings |
 
 Use Kotlin DSL, Gradle wrapper, `gradle/libs.versions.toml`, Hilt and KSP. No convention plugin or separate feature modules initially. Prefer `implementation` and internal visibility. Keep Android SDK, Room, JSON and Hilt APIs out of domain. Bind pure domain constructors in DI providers where needed.
+
+The launch screen checks asset availability through the domain `BundledDeck` contract. Hilt binds it to the Android asset reader in `:data` and injects it into `:app`. Presentation receives only the resulting state. Room import and persistent progress remain part of the [delivery plan](ISSUES.md).
 
 ## Boundaries
 
