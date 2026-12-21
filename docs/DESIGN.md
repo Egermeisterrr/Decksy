@@ -1,0 +1,33 @@
+# Decksy · UI references
+
+Read boards from left to right. These five PNGs are design references, not runtime assets. Build native Compose components and reuse tokens across screens. Product behavior and actual data take precedence over sample numbers and generated typography.
+
+## First launch and study
+
+Onboarding · Home · card front · card back
+
+![Light onboarding, home and training](design/flow-light.png)
+
+![Dark onboarding, home and training](design/flow-dark.png)
+
+## Daily progress
+
+Light in progress · light over goal · dark in progress · dark over goal
+
+![Home at 13 and 30 cards against a daily goal of 20](design/home-states.png)
+
+## Session end and settings
+
+Below goal · first crossing · extra session · settings. The light board shows reminders off and the dark board shows them on. Both states exist in both themes.
+
+![Light results and settings](design/results-light.png)
+
+![Dark results and settings](design/results-dark.png)
+
+## Implementation checklist
+
+- Brand mark on onboarding, deck tile and results. Three overlapping white cards on cobalt with a gold four-point sparkle. Recreate as a scalable vector including an adaptive launcher icon. No alternate logos.
+- Warm ivory, white cards and navy text in light mode. Midnight surfaces, slate cards and white text in dark mode. Keep the blue accents. Use dark text on the pastel pink, yellow and mint rating buttons in both themes.
+- Keep the lesson free of settings, daily counts and streaks. Keep the card text horizontal even when the decorative backing is tilted. A vertical-axis flip takes about 300 ms. Slide to the next item. Respect reduced motion. The flame is static.
+- Support compact screens, large text and long phrases. Wrap without clipping. Maintain 48 dp touch targets and accessible names for close, replay and settings. Announce progress and streak state with text. Avoid exposing the hidden answer to accessibility until flipped.
+- Preview a long phrase, a two-line translation, disabled reminder time, Undo, an empty deck, an import error and unavailable speech. See [the spec](SPECIFICATION.md) for behavior beyond the boards.
