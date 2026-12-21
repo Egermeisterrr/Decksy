@@ -13,7 +13,7 @@ The application uses namespace and application ID `dev.egermeister.decksy`, minS
 
 Use Kotlin DSL, Gradle wrapper, `gradle/libs.versions.toml`, Hilt and KSP. No convention plugin or separate feature modules initially. Prefer `implementation` and internal visibility. Keep Android SDK, Room, JSON and Hilt APIs out of domain. Bind pure domain constructors in DI providers where needed.
 
-The launch screen checks asset availability through the domain `BundledDeck` contract. Hilt binds it to the Android asset reader in `:data` and injects it into `:app`. Presentation receives only the resulting state. Room import and persistent progress remain part of the [delivery plan](ISSUES.md).
+The launch screen seeds the bundled deck through the domain `DeckRepository` contract. Hilt binds it to Room in `:data` and injects it into `:app`. Presentation receives the resulting availability state. `SettingsRepository` exposes preferences from one DataStore file. Training writes and scoring follow in the next step of the [delivery plan](ISSUES.md).
 
 ## Boundaries
 
@@ -30,7 +30,7 @@ Compose routes collect with `collectAsStateWithLifecycle()`. A screen accepts st
 
 Own TextToSpeech at the training route via a lifecycle-aware adapter. Account for asynchronous initialization and obsolete callbacks. Gate autoplay by session and slot identity, even after configuration changes. Cancel previous utterances, release via shutdown on disposal and avoid Activity references in long-lived objects. Use an installed offline English voice. Add the Android TTS service query where required.
 
-## Proposed Room design
+## Room schema
 
 | Table | Identity and relevant fields |
 |---|---|
@@ -41,9 +41,9 @@ Own TextToSpeech at the training route via a lifecycle-aware adapter. Account fo
 | SessionSlot | sessionId + index, unique card per session, cardId, originallyNew, answer, answeredAt, localDate, undo snapshot |
 | StudyDay | localDate, goalSnapshot, creditedCount, reminder status |
 
-`level` on Card is editorial difficulty. `reviewLevel` is the separate internal repetition state. Only EN_TO_RU is active in v1. Keep schema migrations explicit, export schemas and index eligibility, due times and active sessions. Store one collection of settings in Preferences DataStore. Persist a goal snapshot in Room at first credit, so changing preferences cannot rewrite history.
+`level` on Card is editorial difficulty. `reviewLevel` is the separate internal repetition state. Only EN_TO_RU is active in v1. Instants use epoch milliseconds and local days use ISO dates. Keep schema migrations explicit and check in the [exported schemas](../data/schemas/). A goal snapshot in Room is independent of the current daily goal in Preferences DataStore. An entry created for a reminder can leave the goal unset until first credit. The snapshot write belongs to the training step.
 
-### Write path
+### Planned training write path
 
 1. Read the goal preference for a new day. Serialize preference edits and submissions where needed. In a Room transaction load or create the active plan once. Reuse an existing one. Check current progress before committing a preview.
 2. On submit require expected session ID, slot and card ID. Conditionally claim an unanswered current slot, check the affected row count and ignore stale taps. Derive the new state from persisted progress and answer time. Record previous values needed for Undo.
