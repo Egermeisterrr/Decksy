@@ -51,6 +51,7 @@ internal data class CardEntity(
     ],
     indices = [Index(value = ["deckId", "direction", "excluded", "dueAt"])],
 )
+@kotlinx.serialization.Serializable
 internal data class CardProgressEntity(
     val deckId: String,
     val cardId: String,
@@ -150,5 +151,7 @@ internal interface DeckDao {
     exportSchema = true,
 )
 internal abstract class DecksyDatabase : RoomDatabase() {
+    abstract fun trainingDao(): TrainingDao
+
     abstract fun deckDao(): DeckDao
 }

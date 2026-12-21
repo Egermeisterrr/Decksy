@@ -13,7 +13,7 @@ The application uses namespace and application ID `dev.egermeister.decksy`, minS
 
 Use Kotlin DSL, Gradle wrapper, `gradle/libs.versions.toml`, Hilt and KSP. No convention plugin or separate feature modules initially. Prefer `implementation` and internal visibility. Keep Android SDK, Room, JSON and Hilt APIs out of domain. Bind pure domain constructors in DI providers where needed.
 
-The launch screen seeds the bundled deck through the domain `DeckRepository` contract. Hilt binds it to Room in `:data` and injects it into `:app`. Presentation receives the resulting availability state. `SettingsRepository` exposes preferences from one DataStore file. Training writes and scoring follow in the next step of the [delivery plan](ISSUES.md).
+The launch screen seeds the bundled deck through the domain `DeckRepository` contract. Hilt binds it to Room in `:data` and injects it into `:app`. Presentation receives the resulting availability state. `SettingsRepository` exposes preferences from one DataStore file. TrainingRepository is backed by Room transactions for ordered plans, grading, daily credit and one-step exclusion Undo. Pure LearningEngine rules in domain implement selection and scheduling; streaks are derived from day history.
 
 ## Boundaries
 
@@ -43,13 +43,15 @@ Own TextToSpeech at the training route via a lifecycle-aware adapter. Account fo
 
 `level` on Card is editorial difficulty. `reviewLevel` is the separate internal repetition state. Only EN_TO_RU is active in v1. Instants use epoch milliseconds and local days use ISO dates. Keep schema migrations explicit and check in the [exported schemas](../data/schemas/). A goal snapshot in Room is independent of the current daily goal in Preferences DataStore. An entry created for a reminder can leave the goal unset until first credit. The snapshot write belongs to the training step.
 
-### Planned training write path
+### Training write path
 
 1. Read the goal preference for a new day. Serialize preference edits and submissions where needed. In a Room transaction load or create the active plan once. Reuse an existing one. Check current progress before committing a preview.
 2. On submit require expected session ID, slot and card ID. Conditionally claim an unanswered current slot, check the affected row count and ignore stale taps. Derive the new state from persisted progress and answer time. Record previous values needed for Undo.
 3. Update progress, daily totals and session cursor/status in the same transaction. Mark the final session complete exactly once. Derive breakdown from slots. Publish state from committed records.
 4. Undo conditionally restores only the latest exclusion, including the original day, prior due date and session state. Reject stale actions, even across a new session. Recompute the streak from daily history. A failure anywhere rolls back.
 5. Keep cancellation cooperative. Never convert cancellation into an ordinary user error. Run blocking I/O off Main. Reconcile after process death from Room even when the previous UI never observed success.
+
+The production training binding injects a UTC Clock, reads the current system ZoneId for every answer and uses a random source only when making a plan. Preview caches a plan while the candidate state and selected IDs are unchanged. Start revalidates it inside the transaction and persists order and original new/review flags. The UI must pass SlotIdentity for mutations and call dismissUndo when the snackbar closes or the user leaves training/results. Slot answer history stays in Room; only the latest exclusion retains its previous-progress snapshot. Starting a new exercise invalidates the previous Undo. No Room schema change or progress reset is needed for this step.
 
 ## Content contract
 
