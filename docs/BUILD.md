@@ -28,7 +28,7 @@ On an emulator or device, run `./gradlew :app:connectedDebugAndroidTest`. The la
 
 The [Verify workflow](../.github/workflows/verify.yml) runs **Android checks** and **Dictionary checks** on PRs into `main` and on pushes to `main`. PR jobs can restore the Gradle cache. Only `main` jobs save to it. Reports are kept for seven days, and successful `main` pushes retain the debug APK for 14 days. The APK uses standard debug signing. [Dependabot](../.github/dependabot.yml) groups weekly Gradle and Actions updates. Verify its first scheduled runs after the config reaches the default branch.
 
-Use the [PR template](../.github/pull_request_template.md). CodeRabbit's [V3 declaration](../.coderabbit.yaml) and [path instructions](../.coderabbit/instructions/) are checked in. Confirm the selected revision and applied configuration in CodeRabbit's review details on a matching change. Request `@coderabbitai review` if automatic review is unavailable. [CodeRabbit instructions and configuration revisions](https://docs.coderabbit.ai/configuration/documents)
+Use the [PR template](../.github/pull_request_template.md). CodeRabbit loads the [path instructions](../.coderabbit/instructions/) and uses the [V3 declaration](../.coderabbit.yaml) with inheritance enabled when the configuration source selects this revision. Confirm the selected revision and applied configuration in CodeRabbit's review details on a matching change. Request `@coderabbitai full review` when automatic review is skipped. Use `@coderabbitai review --preview-config` to test an unmerged configuration on a trusted draft PR. [CodeRabbit configuration verification](https://docs.coderabbit.ai/configuration/guides/validate-and-test)
 
 ## Owner verification of main protection
 
