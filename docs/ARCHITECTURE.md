@@ -60,7 +60,7 @@ Own TextToSpeech at the training route via a lifecycle-aware adapter. Account fo
 | translation | Russian display string with one sense, potentially multiple close equivalents |
 | example | English sentence of 5–12 whitespace-separated words |
 | highlight | Exact substring occurring once, equal to term ignoring case |
-| partOfSpeech | verb 350, noun 300, adjective 200, adverb 100, phrasal_verb 50 |
+| partOfSpeech | verb 350, noun 303, adjective 197, adverb 100, phrasal_verb 50 |
 | level | A2 150, B1 500, B2 350. Editorial estimates, not certified scores |
 
 Verify the v1 counts and uniqueness before shipping. Keep future deck versions free to change these editorial targets deliberately. Decode and validate before transaction. Seed atomically once per version. Check version again inside the transaction. Update content by stable key without replacing progress or cascading deletes. Retire removed entries while referenced. A bad upgrade must leave the last valid deck intact.

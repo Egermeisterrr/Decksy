@@ -5,9 +5,9 @@ These are planned checks. Record actual results in the corresponding PR. A stage
 | ID | Exercise | Expected result |
 |---|---|---|
 | Q01 | Clean start in airplane mode, import twice | Exactly 1,000 stable cards. Second import preserves progress. No online dependency. |
-| Q02 | Deny notifications on setup, choose 20 and restart | Home appears directly, time disabled, speech on and System theme selected. |
+| Q02 | Deny notifications on setup, choose 20, tap Start learning, then restart | Home appears directly, time disabled, speech on and System theme selected. |
 | Q03 | Start with 0, 4 and 20 due cards and ample new material | 10, 6 and 3 new respectively. No duplicate or excluded card. |
-| Q04 | Leave with two new and four due, then study a fully seen deck | First plan fills four early slots. A fully seen deck still offers reviews. |
+| Q04 | Start with two new cards, four due cards and at least four cards eligible for early review, then study a fully seen deck | First plan fills four early slots. A fully seen deck still offers reviews. |
 | Q05 | Answer each first rating at a fixed instant | Due after 5 minutes, 4 hours and 24 hours respectively. Test 1 ms before, at and after due. |
 | Q06 | Apply all ratings at levels 1–8 and repeat early | Again resets. Hard floors at 1. Due success caps at 8. Early success preserves due time. |
 | Q07 | Double tap, cancel mid-write, simulate DB failure | At most one credit per slot. History, totals, schedule and cursor agree after reopening. |
