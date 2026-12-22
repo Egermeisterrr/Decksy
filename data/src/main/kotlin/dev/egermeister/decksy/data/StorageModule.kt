@@ -14,7 +14,11 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dev.egermeister.decksy.domain.DeckRepository
 import dev.egermeister.decksy.domain.SettingsRepository
+import dev.egermeister.decksy.domain.TrainingRepository
+import java.time.Clock
+import java.time.ZoneId
 import javax.inject.Singleton
+import kotlin.random.Random
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -32,6 +36,20 @@ internal interface StorageBindings {
 @Module
 @InstallIn(SingletonComponent::class)
 internal object StorageModule {
+    @Provides
+    @Singleton
+    fun trainingRepository(
+        database: DecksyDatabase,
+        settings: SettingsRepository,
+    ): TrainingRepository =
+        RoomTrainingRepository(
+            database,
+            settings,
+            Clock.systemUTC(),
+            { ZoneId.systemDefault() },
+            Random.Default,
+        )
+
     @Provides
     @Singleton
     fun database(

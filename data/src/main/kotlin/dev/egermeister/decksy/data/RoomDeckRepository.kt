@@ -56,4 +56,4 @@ internal class RoomDeckRepository
 
 private fun DeckEntity.toDomain() = Deck(deckId, contentVersion, name, sourceLanguage, targetLanguage)
 
-private fun CardEntity.toDomain() = DeckCard(cardId, term, translation, example, highlight, partOfSpeech, level)
+internal fun CardEntity.toDomain() = DeckCard(cardId, term, translation, example, highlight, partOfSpeech, level)

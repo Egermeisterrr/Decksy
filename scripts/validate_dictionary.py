@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Verify the bundled Decksy v1 dictionary with the Python standard library."""
+"""Verify Decksy dictionary content and versioning with the Python standard library."""
 
 import argparse
 from collections import Counter
+import hashlib
 import json
 from pathlib import Path
 from uuid import UUID
@@ -21,6 +22,7 @@ CARD_FIELDS = {"id", "term", "translation", "example", "highlight", "partOfSpeec
 EXPECTED_PARTS_OF_SPEECH = {"verb": 350, "noun": 303, "adjective": 197, "adverb": 100, "phrasal_verb": 50}
 EXPECTED_LEVELS = {"A2": 150, "B1": 500, "B2": 350}
 CARD_COUNT = 1_000
+MAX_CONTENT_VERSION = 2_147_483_647
 
 
 def distinct_object(pairs):
@@ -65,10 +67,12 @@ def validate_card(card, label):
         or highlight.casefold() != card["term"].casefold()
     ):
         raise ValueError(f"{label}: highlight must match the term and occur exactly once in the example")
+    if card["partOfSpeech"] not in EXPECTED_PARTS_OF_SPEECH or card["level"] not in EXPECTED_LEVELS:
+        raise ValueError(f"{label}: invalid classification")
     return card_id
 
 
-def validate_dictionary(path):
+def validate_dictionary(path, baseline=None):
     try:
         deck = json.loads(
             path.read_text(encoding="utf-8"),
@@ -80,6 +84,10 @@ def validate_dictionary(path):
     if not isinstance(deck, dict) or set(deck) != METADATA.keys() | {"cards"}:
         raise ValueError("unexpected dictionary fields")
     for key, expected in METADATA.items():
+        if key == "version":
+            if not valid_version(deck[key]):
+                raise ValueError("version must be an integer from 1 to 2147483647")
+            continue
         value = deck[key]
         if type(value) is not type(expected) or value != expected:
             raise ValueError(f"{key} must equal {expected!r}")
@@ -100,6 +108,11 @@ def validate_dictionary(path):
         ids.add(card_id)
         terms.add(term)
 
+    if not cards:
+        raise ValueError("cards must not be empty")
+    if deck["version"] != 1:
+        verify_version(deck, baseline)
+        return
     if len(cards) != CARD_COUNT:
         raise ValueError(f"expected {CARD_COUNT} cards, found {len(cards)}")
     for field, expected in (("partOfSpeech", EXPECTED_PARTS_OF_SPEECH), ("level", EXPECTED_LEVELS)):
@@ -107,16 +120,46 @@ def validate_dictionary(path):
         if actual != expected:
             raise ValueError(f"{field} distribution must be {expected}, found {dict(actual)}")
 
+    verify_version(deck, baseline)
+
+
+def content_digest(deck):
+    canonical = json.dumps(deck, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def valid_version(version):
+    return type(version) is int and 1 <= version <= MAX_CONTENT_VERSION
+
+
+def verify_version(deck, baseline):
+    # The approved v1 content stays immutable, including IDs and learning order.
+    approved = json.loads(Path(__file__).with_name("dictionary_versions.json").read_text())
+    digest = content_digest(deck)
+    expected = approved.get(str(deck["version"]))
+    if expected is not None and digest != expected:
+        raise ValueError("published content changed: increase the version")
+    if baseline is not None:
+        previous = json.loads(baseline.read_text(encoding="utf-8"))
+        # A version Android cannot import cannot establish an installed-version floor.
+        if not valid_version(previous["version"]):
+            return
+        if deck["version"] < previous["version"]:
+            raise ValueError("content version must not decrease")
+        if deck["version"] == previous["version"] and digest != content_digest(previous):
+            raise ValueError("published content changed: increase the version")
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dictionary", nargs="?", type=Path, default=ASSET)
+    parser.add_argument("--baseline", type=Path, help="Previously shipped dictionary from the base revision")
     args = parser.parse_args()
     try:
-        validate_dictionary(args.dictionary)
+        validate_dictionary(args.dictionary, args.baseline)
     except (OSError, ValueError) as error:
         parser.exit(1, f"{args.dictionary}: {error}\n")
-    print(f"Dictionary v1 passed: {CARD_COUNT} unique cards.")
+    print("Dictionary passed: valid content and version.")
 
 
 if __name__ == "__main__":
