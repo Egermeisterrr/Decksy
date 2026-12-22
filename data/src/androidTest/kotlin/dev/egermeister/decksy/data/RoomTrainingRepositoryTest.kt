@@ -149,9 +149,10 @@ class RoomTrainingRepositoryTest {
             assertTrue(repository.undoExclusion(session.identity(9)))
             assertEquals(9, repository.observeProgress(DECK).first().seen)
             assertEquals(0, streak(repository.observeProgress(DECK).first().days, today))
-            repository.submit(session.identity(9), Answer.KNOWN)
-            repository.dismissUndo(session.id)
-            assertFalse(repository.undoExclusion(session.identity(9)))
+            val reopened = repository.start(DECK)!!
+            repository.submit(reopened.identity(9), Answer.KNOWN)
+            assertTrue(repository.dismissUndo(reopened.identity(9)))
+            assertFalse(repository.undoExclusion(reopened.identity(9)))
         }
 
     @Test
@@ -204,7 +205,7 @@ class RoomTrainingRepositoryTest {
             assertTrue(database.trainingDao().days().isEmpty())
             assertNull(
                 database
-                    .trainingDao()
+                    .sessionDao()
                     .slots(session.id)
                     .single()
                     .answer,
@@ -240,9 +241,146 @@ class RoomTrainingRepositoryTest {
             seed(0)
             assertTrue(repository.preview(DECK).isEmpty())
             assertNull(repository.start(DECK))
-            assertTrue(database.trainingDao().sessions().isEmpty())
+            assertNull(database.sessionDao().active(DECK))
             assertTrue(database.trainingDao().progress(DECK).isEmpty())
         }
+
+    @Test
+    fun delayedActionsCannotCrossUndoAttemptsEvenAfterRestart() =
+        runBlocking {
+            seed(1)
+            val first = repository.start(DECK)!!.identity()
+            assertTrue(repository.submit(first, Answer.KNOWN))
+            assertFalse(repository.submit(first, Answer.KNOWN))
+            assertTrue(repository.undoExclusion(first))
+            assertFalse(repository.undoExclusion(first))
+            database.close()
+            open()
+            val second = repository.start(DECK)!!.identity()
+            assertEquals(first.attempt + 1, second.attempt)
+            assertFalse(repository.submit(first, Answer.GOT_IT))
+            assertFalse(repository.dismissUndo(first))
+            assertTrue(repository.submit(second, Answer.KNOWN))
+            database.close()
+            open()
+            // Both answers used the same Clock instant. The persisted attempt distinguishes them.
+            assertEquals(
+                second.attempt,
+                repository
+                    .observeSession(second.sessionId)
+                    .first()!!
+                    .slots
+                    .single()
+                    .attempt,
+            )
+            assertFalse(repository.submit(first, Answer.HARD))
+            assertFalse(repository.undoExclusion(first))
+            assertFalse(repository.dismissUndo(first))
+            assertEquals(
+                1,
+                repository
+                    .observeProgress(DECK)
+                    .first()
+                    .days
+                    .single()
+                    .count,
+            )
+            assertTrue(repository.undoExclusion(second))
+            assertFalse(repository.undoExclusion(second))
+            assertEquals(0, repository.observeProgress(DECK).first().seen)
+            assertEquals(second.attempt + 1, repository.start(DECK)!!.identity().attempt)
+        }
+
+    @Test
+    fun delayedDismissalDoesNotClearLaterSlotUndoAndDismissalIsIdempotent() =
+        runBlocking {
+            seed(2)
+            val session = repository.start(DECK)!!
+            val first = session.identity(0)
+            val second = session.identity(1)
+            assertTrue(repository.submit(first, Answer.KNOWN))
+            assertTrue(repository.submit(second, Answer.KNOWN))
+            assertFalse(repository.dismissUndo(first))
+            assertTrue(repository.undoExclusion(second))
+            val reopened = repository.start(DECK)!!.identity()
+            assertTrue(repository.submit(reopened, Answer.KNOWN))
+            assertFalse(repository.dismissUndo(second))
+            assertTrue(repository.dismissUndo(reopened))
+            assertFalse(repository.dismissUndo(reopened))
+            assertFalse(repository.undoExclusion(reopened))
+        }
+
+    @Test
+    fun targetedSessionQueriesKeepActiveOrderingAndDetectOtherActiveSessions() =
+        runBlocking {
+            seed(1)
+            val sessions = database.sessionDao()
+            val template = StudySessionEntity("z", DECK, "EN_TO_RU", "ACTIVE", 0, 100, null)
+            listOf(
+                template,
+                template.copy(sessionId = "a"),
+                template.copy(sessionId = "older", startedAt = 50),
+                template.copy(sessionId = "done", status = "COMPLETED", startedAt = 1),
+                template.copy(sessionId = "reverse", direction = "RU_TO_EN", startedAt = 0),
+            ).forEach { sessions.save(it) }
+            assertEquals("older", sessions.active(DECK)?.sessionId)
+            assertEquals("z", sessions.session("z")?.sessionId)
+            assertNull(sessions.session("missing"))
+            assertTrue(sessions.hasOtherActive("older"))
+            sessions.save(template.copy(sessionId = "older", status = "COMPLETED", startedAt = 50))
+            assertEquals("a", sessions.active(DECK)?.sessionId)
+            assertNull(sessions.active("missing"))
+        }
+
+    @Test
+    fun dictionaryUpgradeKeepsRetiredSessionContentAvailableAfterRestart() =
+        runBlocking {
+            val firstId = "00000000-0000-4000-8000-000000000001"
+            val secondId = "00000000-0000-4000-8000-000000000002"
+            val imported = RoomDeckRepository(database) { document(2, firstId, "train") }.importBundledDeck()
+            val original = repository.start(imported.id)!!
+            RoomDeckRepository(database) { document(3, secondId, "bus") }.importBundledDeck()
+            database.close()
+            open()
+            val resumed = repository.start(imported.id)!!
+            assertEquals(original.id, resumed.id)
+            assertEquals(original.slots, resumed.slots)
+            assertTrue(
+                database
+                    .sessionDao()
+                    .cards(resumed.id)
+                    .single()
+                    .retired,
+            )
+            assertEquals(original.slots, repository.observeSession(original.id).first()!!.slots)
+            val active = RoomDeckRepository(database) { error("No import needed") }.observeCards(imported.id).first()
+            assertEquals(listOf(secondId), active.map { it.id })
+            assertTrue(repository.submit(resumed.identity(), Answer.GOT_IT))
+            assertEquals(listOf(secondId), repository.preview(imported.id).map { it.cardId })
+            assertEquals(
+                secondId,
+                repository
+                    .start(imported.id)!!
+                    .slots
+                    .single()
+                    .content.id,
+            )
+        }
+
+    private fun document(
+        version: Int,
+        id: String,
+        term: String,
+    ): String =
+        """
+        {
+          "schemaVersion": 1, "version": $version, "deckId": "decksy.everyday-english.en-ru",
+          "name": "Everyday English", "sourceLanguage": "en-US", "targetLanguage": "ru-RU",
+          "cards": [{"id": "$id", "term": "$term", "translation": "слово",
+            "example": "The $term leaves before noon today.", "highlight": "$term",
+            "partOfSpeech": "noun", "level": "A2"}]
+        }
+        """.trimIndent()
 
     private suspend fun seed(count: Int) {
         database.deckDao().upsertDeck(DeckEntity(DECK, 2, "Test", "en-US", "ru-RU"))
@@ -284,7 +422,10 @@ class RoomTrainingRepositoryTest {
         return RoomTrainingRepository(database, settings, clock, { zone }, Random(42))
     }
 
-    private fun TrainingSession.identity(index: Int = nextSlot) = SlotIdentity(id, index, slots[index].card.cardId)
+    private fun TrainingSession.identity(index: Int = nextSlot): SlotIdentity {
+        val slot = slots[index]
+        return SlotIdentity(id, index, slot.card.cardId, slot.attempt)
+    }
 
     private class MutableClock(
         var value: Instant,

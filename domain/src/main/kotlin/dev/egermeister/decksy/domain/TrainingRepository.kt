@@ -9,13 +9,16 @@ data class SlotIdentity(
     val sessionId: String,
     val index: Int,
     val cardId: String,
+    val attempt: Long,
 )
 
 data class TrainingSlot(
     val card: PlannedCard,
+    val content: DeckCard,
     val answer: Answer?,
     val answeredAt: Instant?,
     val localDate: LocalDate?,
+    val attempt: Long,
 )
 
 data class TrainingSession(
@@ -50,6 +53,6 @@ interface TrainingRepository {
 
     suspend fun undoExclusion(slot: SlotIdentity): Boolean
 
-    /** Call on snackbar dismissal or leaving training/results. */
-    suspend fun dismissUndo(sessionId: String)
+    /** Dismiss only the exclusion that authorized this callback, including on leaving the flow. */
+    suspend fun dismissUndo(slot: SlotIdentity): Boolean
 }
