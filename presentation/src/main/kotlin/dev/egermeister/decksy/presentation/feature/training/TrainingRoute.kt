@@ -115,7 +115,9 @@ fun TrainingSpeechContent(
     var speech by remember { mutableStateOf<SpeechPlayer?>(null) }
     var initialized by remember { mutableStateOf(false) }
     var unavailable by remember { mutableStateOf(false) }
+    var pendingManual by remember { mutableStateOf<SlotIdentity?>(null) }
     DisposableEffect(context, lifecycle, speechFactory) {
+        initialized = false
         val adapter =
             speechFactory.create(
                 context,
@@ -134,9 +136,14 @@ fun TrainingSpeechContent(
     val identity = state.identity
     LaunchedEffect(identity, initialized, phase, state.autoPronunciation) {
         speech?.stop()
+        if (pendingManual != identity) pendingManual = null
         val canSpeak = initialized && phase.isAtLeast(Lifecycle.State.RESUMED) && identity != null
-        if (canSpeak && claimAutoplay(identity!!)) {
-            speech?.speak(state.current!!.content.term, manual = false)
+        if (canSpeak) {
+            val manual = pendingManual != null
+            val autoplay = claimAutoplay(identity!!)
+            if (manual || autoplay) speech?.speak(state.current!!.content.term, manual = manual)
+            // Deliberately not an effect key: clearing this request must not stop its own utterance.
+            pendingManual = null
         }
     }
     val message = stringResource(R.string.speech_unavailable)
@@ -147,7 +154,12 @@ fun TrainingSpeechContent(
         }
     }
     TrainingScreen(state, intent, speak = {
-        if (initialized) speech?.speak(state.current!!.content.term, manual = true) else unavailable = true
+        if (initialized && phase.isAtLeast(Lifecycle.State.RESUMED)) {
+            identity?.let(claimAutoplay)
+            speech?.speak(state.current!!.content.term, manual = true)
+        } else {
+            pendingManual = identity
+        }
     }, exit = exit)
 }
 

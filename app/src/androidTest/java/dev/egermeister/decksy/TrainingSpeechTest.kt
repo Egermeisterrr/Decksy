@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.egermeister.decksy.domain.DeckCard
 import dev.egermeister.decksy.domain.PlannedCard
+import dev.egermeister.decksy.domain.SlotIdentity
 import dev.egermeister.decksy.domain.TrainingSession
 import dev.egermeister.decksy.domain.TrainingSlot
 import dev.egermeister.decksy.presentation.designsystem.ScreenColumn
@@ -62,6 +63,8 @@ class TrainingSpeechTest {
             }
         }
         compose.runOnIdle { assertTrue(player.spoken.isEmpty()) }
+        compose.onNodeWithContentDescription("Pronounce English term").performClick()
+        compose.runOnIdle { assertTrue(player.spoken.isEmpty()) }
         // The first slot leaves before the engine is ready: it must never be spoken later.
         compose.runOnIdle { state.value = state.value.copy(session = state.value.session!!.copy(nextSlot = 1)) }
         compose.runOnIdle { ready!!.invoke() }
@@ -82,6 +85,31 @@ class TrainingSpeechTest {
             visible.value = false
         }
         compose.runOnIdle { assertTrue(player.closed) }
+    }
+
+    @Test fun earlyManualTapWaitsForReadinessAndDoesNotAlsoAutoplay() {
+        val player = FakeSpeech()
+        var ready: (() -> Unit)? = null
+        val factory =
+            SpeechFactory { _, initialized, _ ->
+                ready = initialized
+                player
+            }
+        val claimed = mutableSetOf<SlotIdentity>()
+        compose.setContent {
+            DecksyTheme {
+                val snackbar = remember { SnackbarHostState() }
+                ScreenColumn {
+                    TrainingSpeechContent(sample(), {}, claimed::add, snackbar, {}, factory)
+                    SnackbarHost(snackbar)
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("Pronounce English term").performClick()
+        compose.runOnIdle { assertTrue(player.spoken.isEmpty()) }
+        compose.runOnIdle { ready!!.invoke() }
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals(listOf("first" to true), player.spoken) }
     }
 
     private fun sample(): TrainingState {
