@@ -6,6 +6,7 @@ import dev.egermeister.decksy.domain.AppTheme
 import dev.egermeister.decksy.domain.CurrentZone
 import dev.egermeister.decksy.domain.Deck
 import dev.egermeister.decksy.domain.DeckCard
+import dev.egermeister.decksy.domain.DeckImportException
 import dev.egermeister.decksy.domain.DeckRepository
 import dev.egermeister.decksy.domain.PlannedCard
 import dev.egermeister.decksy.domain.SettingsRepository
@@ -125,6 +126,30 @@ class SettingsRecoveryTest {
                 model.state.value.settings!!
                     .onboardingCompleted,
             )
+        }
+
+    @Test fun failedImportCanRetryWithoutInventingAvailability() =
+        runTest(dispatcher) {
+            val (settings, _) = repositories()
+            var fail = true
+            val decks =
+                object : DeckRepository {
+                    override suspend fun importBundledDeck(): Deck {
+                        if (fail) throw DeckImportException(IOException("Bad asset"))
+                        return Deck("test", 1, "Test", "en", "ru")
+                    }
+
+                    override fun observeCards(deckId: String) = flowOf(emptyList<DeckCard>())
+                }
+            val model = ShellViewModel(settings, decks)
+            store.put("shell", model)
+            assertNull(model.state.value.deckAvailable)
+            runCurrent()
+            assertEquals(false, model.state.value.deckAvailable)
+            fail = false
+            model.onIntent(ShellIntent.RETRY)
+            runCurrent()
+            assertEquals(true, model.state.value.deckAvailable)
         }
 
     private fun repositories(): Pair<SettingsRepository, TrainingRepository> {

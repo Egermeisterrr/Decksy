@@ -13,12 +13,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -49,9 +51,16 @@ fun ScreenColumn(content: @Composable ColumnScope.() -> Unit) {
 fun PrimaryButton(
     label: String,
     enabled: Boolean = true,
+    contentColor: Color = MaterialTheme.colorScheme.onPrimary,
     onClick: () -> Unit,
 ) {
-    Button(onClick, Modifier.fillMaxWidth(), enabled = enabled, shape = RoundedCornerShape(16.dp)) {
+    Button(
+        onClick,
+        Modifier.fillMaxWidth(),
+        enabled = enabled,
+        shape = RoundedCornerShape(16.dp),
+        colors = ButtonDefaults.buttonColors(contentColor = contentColor),
+    ) {
         Text(label, Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.titleMedium)
     }
 }

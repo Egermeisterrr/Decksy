@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -13,12 +14,18 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.printToLog
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dagger.hilt.android.EntryPointAccessors
+import dev.egermeister.decksy.domain.Answer
+import dev.egermeister.decksy.domain.SlotIdentity
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -55,6 +62,46 @@ class LaunchScreenTest {
             awaitText("Today")
         }
 
+    @Test fun homeColdStartAndTrainingReturnInBothThemes() =
+        runBlocking {
+            val access =
+                EntryPointAccessors.fromApplication(
+                    InstrumentationRegistry.getInstrumentation().targetContext,
+                    SettingsTestAccess::class.java,
+                )
+            listOf("LIGHT", "DARK").forEach { theme ->
+                preferences.edit {
+                    it[booleanPreferencesKey("onboarding_completed")] = true
+                    it[stringPreferencesKey("theme")] = theme
+                }
+                scenario = ActivityScenario.launch(MainActivity::class.java)
+                awaitText("Start 10 cards")
+                val training = access.training()
+                val session = training.start("decksy.everyday-english.en-ru")!!
+                val answers = minOf(3, session.slots.size - session.nextSlot - 1)
+                repeat(answers) { offset ->
+                    val index = session.nextSlot + offset
+                    val slot = session.slots[index]
+                    assertTrue(
+                        training.submit(SlotIdentity(session.id, index, slot.card.cardId, slot.attempt), Answer.GOT_IT),
+                    )
+                }
+                scenario.recreate()
+                awaitText("Start 10 cards")
+                compose.onNodeWithText("Start 10 cards").performScrollTo().performClick()
+                awaitText("Training is coming in the next step.")
+                val resumed = training.observeSession(session.id).first()!!
+                assertEquals(session.nextSlot + answers, resumed.nextSlot)
+                assertEquals(session.slots.map { it.card }, resumed.slots.map { it.card })
+                assertEquals(session.id, training.start("decksy.everyday-english.en-ru")!!.id)
+                compose.onNodeWithText("Done").performClick()
+                awaitText("Start 10 cards")
+                scenario.recreate()
+                awaitText("Start 10 cards")
+                scenario.close()
+            }
+        }
+
     @Test
     fun onboardingSettingsPersistAcrossRecreationAndBackReturnsHome() {
         scenario = ActivityScenario.launch(MainActivity::class.java)
@@ -64,7 +111,7 @@ class LaunchScreenTest {
         compose.onNodeWithText("Start learning").performScrollTo().performClick()
         awaitText("Everyday English")
         compose.onNodeWithText("Everyday English").assertIsDisplayed()
-        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithContentDescription("Settings").performClick()
         awaitText("Daily goal ·", substring = true)
         listOf(10, 20, 30, 50, 100).forEach { goal ->
             compose.onNodeWithText("Daily goal ·", substring = true).performScrollTo().performClick()
