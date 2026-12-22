@@ -20,6 +20,7 @@ Decksy is an offline Android flashcard app for Russian speakers learning English
 ## Verification and delivery
 
 - Use the repository wrapper. Start with the narrowest applicable tests. Run `./gradlew test detekt ktlintCheck lintDebug :app:assembleDebug` and the [dictionary checks](docs/BUILD.md). For docs-only changes check links, paths, examples and any changed data. Record commands and actual outcomes.
+- For Android runtime checks follow the [testing environments](docs/BUILD.md#testing-environments): use apksim for confirmed compatible scenarios and an emulator for system behavior or simulator discrepancies. Never use a physical device for development checks. Local launch commands, when available, are `decksy-apksim` and `decksy-emulator`; inspect their help and local instructions first.
 - For UI changes compare against the named boards in both themes and attach available screenshots. State clearly which device checks remain. Keep diffs reviewable.
 - For authorized delivery push only the task branch, open one PR against `main` using [.github/pull_request_template.md](.github/pull_request_template.md), and link the actual GitHub issue. Use `Closes #N` only when all criteria are met. Local Dxx identifiers are not GitHub numbers.
 - Review CI and CodeRabbit findings. Address valid feedback on the same branch. Explain disagreements. Never approve on behalf of the owner, enable auto-merge, merge, push to main, bypass checks, force-push, or publish a release. The owner performs the final squash merge.
