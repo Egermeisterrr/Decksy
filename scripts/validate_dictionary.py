@@ -22,6 +22,7 @@ CARD_FIELDS = {"id", "term", "translation", "example", "highlight", "partOfSpeec
 EXPECTED_PARTS_OF_SPEECH = {"verb": 350, "noun": 303, "adjective": 197, "adverb": 100, "phrasal_verb": 50}
 EXPECTED_LEVELS = {"A2": 150, "B1": 500, "B2": 350}
 CARD_COUNT = 1_000
+MAX_CONTENT_VERSION = 2_147_483_647
 
 
 def distinct_object(pairs):
@@ -84,8 +85,8 @@ def validate_dictionary(path, baseline=None):
         raise ValueError("unexpected dictionary fields")
     for key, expected in METADATA.items():
         if key == "version":
-            if type(deck[key]) is not int or deck[key] < 1:
-                raise ValueError("version must be a positive integer")
+            if not valid_version(deck[key]):
+                raise ValueError("version must be an integer from 1 to 2147483647")
             continue
         value = deck[key]
         if type(value) is not type(expected) or value != expected:
@@ -127,6 +128,10 @@ def content_digest(deck):
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def valid_version(version):
+    return type(version) is int and 1 <= version <= MAX_CONTENT_VERSION
+
+
 def verify_version(deck, baseline):
     # The approved v1 content stays immutable, including IDs and learning order.
     approved = json.loads(Path(__file__).with_name("dictionary_versions.json").read_text())
@@ -136,6 +141,9 @@ def verify_version(deck, baseline):
         raise ValueError("published content changed: increase the version")
     if baseline is not None:
         previous = json.loads(baseline.read_text(encoding="utf-8"))
+        # A version Android cannot import cannot establish an installed-version floor.
+        if not valid_version(previous["version"]):
+            return
         if deck["version"] < previous["version"]:
             raise ValueError("content version must not decrease")
         if deck["version"] == previous["version"] and digest != content_digest(previous):

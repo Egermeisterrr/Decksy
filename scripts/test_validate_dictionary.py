@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from validate_dictionary import METADATA, validate_dictionary
+from validate_dictionary import METADATA, valid_version, validate_dictionary, verify_version
 
 
 CARD = {
@@ -55,11 +55,11 @@ class DictionaryVersionTest(unittest.TestCase):
         self.check(dict(METADATA, version=2, cards=[CARD]))
 
     def test_v1_content_cannot_be_reused(self):
-        from validate_dictionary import ASSET
-        deck = json.loads(ASSET.read_text())
-        deck["cards"][0]["translation"] += " correction"
+        # Test the published-content registry directly with a fixed v1 candidate.
+        # Do not read ASSET: the live bundle may already be v2 or newer.
+        deck = dict(METADATA, version=1, cards=[CARD])
         with self.assertRaisesRegex(ValueError, "increase the version"):
-            self.check(deck)
+            verify_version(deck, None)
 
     def test_same_version_edit_and_downgrade_are_rejected(self):
         original = dict(METADATA, version=2, cards=[CARD])
@@ -74,9 +74,26 @@ class DictionaryVersionTest(unittest.TestCase):
     def test_future_version_keeps_card_validation(self):
         with self.assertRaisesRegex(ValueError, "invalid classification"):
             self.check(dict(METADATA, version=2, cards=[dict(CARD, level="C9")]))
-        for version in [0, -1, True, 2.0]:
-            with self.assertRaisesRegex(ValueError, "positive integer"):
+        for version in [0, -1, True, False, 2.0, "2", None, 2_147_483_648, 10**100]:
+            with self.assertRaisesRegex(ValueError, "integer from 1 to 2147483647"):
                 self.check(dict(METADATA, version=version, cards=[CARD]))
+
+    def test_minimum_kotlin_int_content_version_is_valid(self):
+        self.assertTrue(valid_version(1))
+        self.assertFalse(valid_version(0))
+
+    def test_maximum_kotlin_int_version_is_accepted(self):
+        self.check(dict(METADATA, version=2_147_483_647, cards=[CARD]))
+
+    def test_approved_v1_digest_remains_pinned(self):
+        registry = json.loads(Path(__file__).with_name("dictionary_versions.json").read_text())
+        self.assertEqual("823ec013d42385c0e30441e07b7b8593b8ebc73342813243b3edfcf01dc91613", registry["1"])
+
+    def test_unreadable_baseline_does_not_block_runtime_compatible_repair(self):
+        for version in [2_147_483_648, 10**100, 2.0, True, -1]:
+            with self.subTest(version=version):
+                self.check(dict(METADATA, version=2, cards=[CARD]),
+                           dict(METADATA, version=version, cards=[CARD]))
 
     def check(self, deck, baseline=None):
         with TemporaryDirectory() as directory:
