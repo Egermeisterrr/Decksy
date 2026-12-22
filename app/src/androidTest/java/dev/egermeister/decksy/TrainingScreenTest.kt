@@ -1,0 +1,162 @@
+package dev.egermeister.decksy
+
+import android.graphics.Bitmap
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import dev.egermeister.decksy.domain.Answer
+import dev.egermeister.decksy.domain.DeckCard
+import dev.egermeister.decksy.domain.PlannedCard
+import dev.egermeister.decksy.domain.TrainingSession
+import dev.egermeister.decksy.domain.TrainingSlot
+import dev.egermeister.decksy.presentation.designsystem.ScreenColumn
+import dev.egermeister.decksy.presentation.feature.training.GoalOutcome
+import dev.egermeister.decksy.presentation.feature.training.ResultsScreen
+import dev.egermeister.decksy.presentation.feature.training.SessionResults
+import dev.egermeister.decksy.presentation.feature.training.TrainingIntent
+import dev.egermeister.decksy.presentation.feature.training.TrainingScreen
+import dev.egermeister.decksy.presentation.feature.training.TrainingState
+import dev.egermeister.decksy.presentation.theme.DecksyTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+@RunWith(AndroidJUnit4::class)
+class TrainingScreenTest {
+    @get:Rule val compose = createComposeRule()
+
+    // Keep the side/speaker/summary journey in one composition to catch state leakage.
+    @Suppress("LongMethod")
+    @Test
+    fun cardSidesSpeakerAndResultsInBothThemes() {
+        val dark = mutableStateOf(false)
+        val state = mutableStateOf(sample())
+        val results = mutableStateOf<SessionResults?>(null)
+        val intents = mutableListOf<TrainingIntent>()
+        var speech = 0
+        var done = 0
+        var more = 0
+        compose.setContent {
+            DecksyTheme(dark.value) {
+                ScreenColumn {
+                    val summary = results.value
+                    if (summary == null) {
+                        TrainingScreen(state.value, { intent ->
+                            intents.add(intent)
+                            if (intent is TrainingIntent.Flip) state.value = state.value.copy(back = !state.value.back)
+                        }, { speech++ }, {})
+                    } else {
+                        ResultsScreen(summary, false, { done++ }, { more++ })
+                    }
+                }
+            }
+        }
+        listOf(false, true).forEach { theme ->
+            compose.runOnIdle {
+                dark.value = theme
+                results.value = null
+                state.value = sample()
+            }
+            compose.onNodeWithText("позволить себе").assertDoesNotExist()
+            compose.onNodeWithText("Got it").assertDoesNotExist()
+            compose.onNodeWithContentDescription("Pronounce English term").performScrollTo().performClick()
+            compose.onNodeWithText("Tap to flip").assertExists()
+            screenshot("training-${if (theme) "dark" else "light"}-front.png")
+            compose.onNodeWithText("afford", useUnmergedTree = true).performScrollTo().performClick()
+            compose.onNodeWithText("позволить себе").assertExists()
+            compose.onNodeWithText("I cannot afford a new car yet.").assertExists()
+            compose.onNodeWithText("I already know this word").assertDoesNotExist()
+            compose.onNodeWithText("Got it").performScrollTo().assertIsDisplayed()
+            screenshot("training-${if (theme) "dark" else "light"}-back.png")
+            compose.onNodeWithContentDescription("Pronounce English term").performScrollTo().performClick()
+            compose.onNodeWithText("Got it").performScrollTo().performClick()
+            listOf(10, 20, 30).forEach { count ->
+                compose.runOnIdle { results.value = summary(count) }
+                val heading =
+                    when (count) {
+                        10 -> "Nice work!"
+                        20 -> "Goal reached!"
+                        else -> "Great job!"
+                    }
+                compose.onNodeWithText(heading).performScrollTo().assertIsDisplayed()
+                compose.onNodeWithText("$count of 20 cards today").assertExists()
+                compose.onNodeWithText("Already known").assertDoesNotExist()
+                compose.onNodeWithText("Done").performScrollTo().performClick()
+                compose.onNodeWithText("10 more cards").performScrollTo().performClick()
+                screenshot("results-${if (theme) "dark" else "light"}-$count.png")
+            }
+            compose.runOnIdle {
+                val answers = mapOf(Answer.AGAIN to 2, Answer.HARD to 3, Answer.GOT_IT to 4, Answer.KNOWN to 1)
+                results.value = summary(20).copy(answers = answers)
+            }
+            compose.onNodeWithText("Already known").performScrollTo().assertIsDisplayed()
+        }
+        assertEquals(4, speech)
+        assertEquals(2, intents.count { it is TrainingIntent.Flip })
+        assertEquals(2, intents.count { it is TrainingIntent.Submit })
+        assertEquals(6, done)
+        assertEquals(6, more)
+    }
+
+    private fun sample(): TrainingState {
+        val card =
+            DeckCard(
+                "card",
+                "afford",
+                "позволить себе",
+                "I cannot afford a new car yet.",
+                "afford",
+                "verb",
+                "B1",
+            )
+        return TrainingState(
+            loading = false,
+            session =
+                TrainingSession(
+                    "session",
+                    "deck",
+                    listOf(TrainingSlot(PlannedCard(card.id, true), card, null, null, null, 0)),
+                    0,
+                ),
+        )
+    }
+
+    private fun summary(count: Int) =
+        SessionResults(
+            when (count) {
+                10 -> GoalOutcome.BELOW
+                20 -> GoalOutcome.REACHED
+                else -> GoalOutcome.EXTRA
+            },
+            count,
+            20,
+            if (count < 20) 5 else 6,
+            mapOf(Answer.AGAIN to 2, Answer.HARD to 3, Answer.GOT_IT to 5, Answer.KNOWN to 0),
+        )
+
+    private fun screenshot(name: String) {
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        // Android's RenderThread ripple uses wall time rather than Compose's test clock.
+        android.os.SystemClock.sleep(600)
+        val directory = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
+        File(directory, name).outputStream().use { output ->
+            compose
+                .onRoot()
+                .captureToImage()
+                .asAndroidBitmap()
+                .compress(Bitmap.CompressFormat.PNG, 100, output)
+        }
+    }
+}

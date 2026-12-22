@@ -19,6 +19,7 @@ data class TrainingSlot(
     val answeredAt: Instant?,
     val localDate: LocalDate?,
     val attempt: Long,
+    val undoAvailable: Boolean = false,
 )
 
 data class TrainingSession(
