@@ -12,6 +12,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavEntry
@@ -25,6 +27,7 @@ import dev.egermeister.decksy.presentation.designsystem.BrandMark
 import dev.egermeister.decksy.presentation.designsystem.PrimaryButton
 import dev.egermeister.decksy.presentation.designsystem.ScreenColumn
 import dev.egermeister.decksy.presentation.feature.settings.OnboardingScreen
+import dev.egermeister.decksy.presentation.feature.settings.SettingsIntent
 import dev.egermeister.decksy.presentation.feature.settings.SettingsScreen
 import dev.egermeister.decksy.presentation.feature.settings.SettingsViewModel
 import dev.egermeister.decksy.presentation.theme.DecksyTheme
@@ -46,6 +49,7 @@ import kotlinx.serialization.Serializable
 
 @Composable
 fun DecksyApp(
+    onSettingsChanged: suspend () -> Unit,
     onTheme: (Boolean) -> Unit,
     showMessage: (String) -> Unit,
     viewModel: ShellViewModel = hiltViewModel(),
@@ -58,8 +62,14 @@ fun DecksyApp(
             AppTheme.DARK -> true
         }
     LaunchedEffect(dark) { onTheme(dark) }
+    LaunchedEffect(state.settings) { if (state.settings != null) onSettingsChanged() }
     DecksyTheme(dark) {
-        if (state.settings == null) {
+        if (state.settingsReadFailed) {
+            ScreenColumn {
+                Text(stringResource(R.string.settings_read_failed))
+                PrimaryButton(stringResource(R.string.retry)) { viewModel.onIntent(ShellIntent.RETRY) }
+            }
+        } else if (state.settings == null) {
             ScreenColumn { Text(stringResource(R.string.loading)) }
         } else {
             ShellNavigation(state, showMessage) { viewModel.onIntent(ShellIntent.RETRY) }
@@ -124,9 +134,15 @@ private fun SettingsRoute(
 ) {
     val model = hiltViewModel<SettingsViewModel>()
     val state by model.state.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.onIntent(SettingsIntent.Refresh) }
     val error = stringResource(R.string.save_failed)
     LaunchedEffect(model) { model.effects.collect { showMessage(error) } }
-    if (onboarding) {
+    if (state.readFailed) {
+        ScreenColumn {
+            Text(stringResource(R.string.settings_read_failed))
+            PrimaryButton(stringResource(R.string.retry)) { model.onIntent(SettingsIntent.Refresh) }
+        }
+    } else if (onboarding) {
         state.settings?.let { OnboardingScreen(it, model::onIntent) }
     } else {
         SettingsScreen(state, model::onIntent, back)

@@ -8,7 +8,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
-import dev.egermeister.decksy.domain.SettingsRepository
 import dev.egermeister.decksy.presentation.navigation.DecksyApp
 import dev.egermeister.decksy.reminders.LocalReminderScheduler
 import kotlinx.coroutines.launch
@@ -18,16 +17,12 @@ import javax.inject.Inject
 class MainActivity : ComponentActivity() {
     @Inject lateinit var reminders: LocalReminderScheduler
 
-    @Inject lateinit var settings: SettingsRepository
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        lifecycleScope.launch {
-            settings.settings.collect { reminders.reconcileSafely() }
-        }
         setContent {
             DecksyApp(
+                onSettingsChanged = reminders::reconcileSafely,
                 onTheme = { dark ->
                     enableEdgeToEdge(
                         statusBarStyle =

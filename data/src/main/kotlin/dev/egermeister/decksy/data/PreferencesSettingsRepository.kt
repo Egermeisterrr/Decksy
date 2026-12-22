@@ -1,6 +1,7 @@
 package dev.egermeister.decksy.data
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -8,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.egermeister.decksy.domain.AppTheme
 import dev.egermeister.decksy.domain.SettingsRepository
+import dev.egermeister.decksy.domain.SettingsWriteGuard
 import dev.egermeister.decksy.domain.StudySettings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -20,29 +22,30 @@ internal class PreferencesSettingsRepository
     @Inject
     constructor(
         private val store: DataStore<Preferences>,
+        private val writeGuard: SettingsWriteGuard = SettingsWriteGuard(),
     ) : SettingsRepository {
         override val settings: Flow<StudySettings> = store.data.map(::readSettings)
 
         override suspend fun setDailyGoal(goal: Int) {
             require(goal in StudySettings.dailyGoals) { "Unsupported daily goal" }
-            store.edit { it[DAILY_GOAL] = goal }
+            edit { it[DAILY_GOAL] = goal }
         }
 
         override suspend fun setReminderEnabled(enabled: Boolean) {
-            store.edit { it[REMINDER_ENABLED] = enabled }
+            edit { it[REMINDER_ENABLED] = enabled }
         }
 
         override suspend fun setReminderTime(time: LocalTime) {
             val minutes = time.toStoredMinutes()
-            store.edit { it[REMINDER_MINUTES] = minutes }
+            edit { it[REMINDER_MINUTES] = minutes }
         }
 
         override suspend fun setAutoPronunciation(enabled: Boolean) {
-            store.edit { it[AUTO_PRONUNCIATION] = enabled }
+            edit { it[AUTO_PRONUNCIATION] = enabled }
         }
 
         override suspend fun setTheme(theme: AppTheme) {
-            store.edit { it[THEME] = theme.name }
+            edit { it[THEME] = theme.name }
         }
 
         override suspend fun completeOnboarding(
@@ -52,7 +55,7 @@ internal class PreferencesSettingsRepository
         ) {
             require(dailyGoal in StudySettings.dailyGoals) { "Unsupported daily goal" }
             val minutes = reminderTime.toStoredMinutes()
-            store.edit {
+            edit {
                 if (it[ONBOARDING_COMPLETED] != true) {
                     it[DAILY_GOAL] = dailyGoal
                     it[REMINDER_ENABLED] = reminderEnabled
@@ -60,6 +63,10 @@ internal class PreferencesSettingsRepository
                     it[ONBOARDING_COMPLETED] = true
                 }
             }
+        }
+
+        private suspend fun edit(update: (MutablePreferences) -> Unit) {
+            writeGuard.withLock { store.edit { update(it) } }
         }
 
         private companion object {

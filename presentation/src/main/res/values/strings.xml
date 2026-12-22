@@ -29,4 +29,5 @@
     <string name="done">Done</string>
     <string name="retry">Retry</string>
     <string name="loading">Preparing your deck…</string>
+    <string name="settings_read_failed">Could not read your settings. Please try again.</string>
 </resources>

@@ -41,6 +41,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import dev.egermeister.decksy.domain.DAILY_REMINDER_CHANNEL
 import dev.egermeister.decksy.domain.StudySettings
 import dev.egermeister.decksy.presentation.R
 import java.time.LocalTime
@@ -82,10 +85,13 @@ fun ReminderControls(
 ) {
     val context = LocalContext.current
     var denied by rememberSaveable { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        denied = !notificationsAvailable(context) && (denied || enabled)
+    }
     var showTime by rememberSaveable { mutableStateOf(false) }
     val launcher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            denied = !granted
+            denied = !granted || !notificationsAvailable(context)
             onEnabled(granted)
         }
     Card(
@@ -99,7 +105,7 @@ fun ReminderControls(
                     notificationPermissionMissing(context) ->
                         launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     else -> {
-                        denied = !context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+                        denied = !notificationsAvailable(context)
                         onEnabled(true)
                     }
                 }
@@ -152,3 +158,10 @@ private fun ReminderTimeDialog(
 private fun notificationPermissionMissing(context: Context): Boolean =
     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
         context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+
+internal fun notificationsAvailable(context: Context): Boolean {
+    val manager = context.getSystemService(NotificationManager::class.java)
+    return !notificationPermissionMissing(context) &&
+        manager.areNotificationsEnabled() &&
+        manager.getNotificationChannel(DAILY_REMINDER_CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+}

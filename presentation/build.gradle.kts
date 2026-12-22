@@ -26,12 +26,15 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+    testOptions.unitTests.isReturnDefaultValues = true
     buildFeatures {
         compose = true
     }
 }
 
 dependencies {
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
     implementation(project(":domain"))
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

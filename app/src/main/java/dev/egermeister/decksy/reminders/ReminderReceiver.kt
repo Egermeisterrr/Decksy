@@ -41,6 +41,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val actions =
             setOf(
                 LocalReminderScheduler.ACTION_DELIVER,
+                LocalReminderScheduler.ACTION_RETRY,
                 Intent.ACTION_BOOT_COMPLETED,
                 Intent.ACTION_TIME_CHANGED,
                 Intent.ACTION_TIMEZONE_CHANGED,

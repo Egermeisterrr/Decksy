@@ -4,6 +4,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
+const val DAILY_REMINDER_CHANNEL = "daily_study"
+
 interface ReminderScheduler {
     suspend fun reconcile()
 }

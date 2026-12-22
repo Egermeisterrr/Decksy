@@ -50,6 +50,7 @@ android {
 }
 
 dependencies {
+    debugImplementation(libs.androidx.datastore.preferences)
     implementation(project(":data"))
     implementation(project(":domain"))
     implementation(project(":presentation"))

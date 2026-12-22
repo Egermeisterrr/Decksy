@@ -4,33 +4,64 @@ import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.printToLog
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import dagger.hilt.android.EntryPointAccessors
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class LaunchScreenTest {
-    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    @get:Rule val compose = createEmptyComposeRule()
+    private lateinit var scenario: ActivityScenario<MainActivity>
+    private val preferences get() =
+        EntryPointAccessors
+            .fromApplication(
+                InstrumentationRegistry.getInstrumentation().targetContext,
+                SettingsTestAccess::class.java,
+            ).preferences()
+
+    @Before fun freshPreferences() =
+        runBlocking {
+            preferences.edit { it.clear() }
+            Unit
+        }
+
+    @After fun closeActivity() {
+        if (::scenario.isInitialized) scenario.close()
+    }
+
+    @Test fun completedOnboardingLaunchesHome() =
+        runBlocking {
+            preferences.edit { it[booleanPreferencesKey("onboarding_completed")] = true }
+            scenario = ActivityScenario.launch(MainActivity::class.java)
+            awaitText("Everyday English")
+            compose.onNodeWithText("Start learning").assertDoesNotExist()
+            scenario.recreate()
+            awaitText("Today")
+        }
 
     @Test
     fun onboardingSettingsPersistAcrossRecreationAndBackReturnsHome() {
-        compose.waitUntil(10_000) {
-            compose.onAllNodesWithText("Start learning").fetchSemanticsNodes().isNotEmpty() ||
-                compose.onAllNodesWithText("Today").fetchSemanticsNodes().isNotEmpty()
-        }
-        if (compose.onAllNodesWithText("Start learning").fetchSemanticsNodes().isNotEmpty()) {
-            compose.onNodeWithText("20").assertIsSelected()
-            compose.onNodeWithText("Reminder time").assertIsNotEnabled()
-            compose.onNodeWithText("Start learning").performScrollTo().performClick()
-        }
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        awaitText("Start learning")
+        compose.onNodeWithText("20").assertIsSelected()
+        compose.onNodeWithText("Reminder time").assertIsNotEnabled()
+        compose.onNodeWithText("Start learning").performScrollTo().performClick()
         awaitText("Everyday English")
         compose.onNodeWithText("Everyday English").assertIsDisplayed()
         compose.onNodeWithText("Settings").performClick()
@@ -47,12 +78,12 @@ class LaunchScreenTest {
             compose.onNodeWithText(theme).performClick()
             compose.waitUntil(5_000) { compose.onAllNodesWithText("Theme · $theme").fetchSemanticsNodes().isNotEmpty() }
         }
-        compose.activityRule.scenario.recreate()
+        scenario.recreate()
         awaitText("Daily goal · 100 cards")
         compose.onNodeWithText("Daily goal · 100 cards").assertIsDisplayed()
         compose.onNodeWithText("Back").performScrollTo().performClick()
         compose.onNodeWithText("Today").assertIsDisplayed()
-        compose.activityRule.scenario.recreate()
+        scenario.recreate()
         awaitText("Today")
         compose.onNodeWithText("Today").assertIsDisplayed()
     }

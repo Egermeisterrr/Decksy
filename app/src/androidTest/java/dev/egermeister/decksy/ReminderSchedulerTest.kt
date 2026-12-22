@@ -2,7 +2,9 @@ package dev.egermeister.decksy
 
 import android.Manifest
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
@@ -10,15 +12,21 @@ import dev.egermeister.decksy.domain.Answer
 import dev.egermeister.decksy.domain.AppTheme
 import dev.egermeister.decksy.domain.PlannedCard
 import dev.egermeister.decksy.domain.SettingsRepository
+import dev.egermeister.decksy.domain.SettingsWriteGuard
 import dev.egermeister.decksy.domain.SlotIdentity
 import dev.egermeister.decksy.domain.StudyDay
 import dev.egermeister.decksy.domain.StudyProgress
 import dev.egermeister.decksy.domain.StudySettings
 import dev.egermeister.decksy.domain.TrainingRepository
 import dev.egermeister.decksy.domain.TrainingSession
+import dev.egermeister.decksy.reminders.AndroidReminderNotifications
 import dev.egermeister.decksy.reminders.LocalReminderScheduler
+import dev.egermeister.decksy.reminders.ReminderReceiver
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -27,11 +35,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.IOException
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(AndroidJUnit4::class)
 class ReminderSchedulerTest {
@@ -43,10 +53,20 @@ class ReminderSchedulerTest {
     private val notifications = context.getSystemService(NotificationManager::class.java)
     private val due = Instant.parse("2030-01-01T19:00:00Z")
     private val clock = Clock.fixed(due, ZoneId.of("UTC"))
+    private val posts = AtomicInteger()
+    private val writeGuard = SettingsWriteGuard()
+    private var beforePreview: suspend () -> Unit = {}
+    private var failReads = false
+    private val sink =
+        object : AndroidReminderNotifications(context) {
+            override fun post(message: String) {
+                posts.incrementAndGet()
+            }
+        }
 
     @Test
     fun deliveryDeduplicatesAcrossRestartAndSuppressesCompletedStaleAndDisabled() =
-        runBlocking {
+        runBlocking<Unit> {
             try {
                 store.edit().clear().commit()
                 notifications.cancelAll()
@@ -54,20 +74,18 @@ class ReminderSchedulerTest {
                 scheduler.reconcile()
                 assertTrue(store.getLong("occurrence", -1) > due.toEpochMilli())
                 deliver(scheduler)
-                awaitNotifications(1)
-                notifications.cancelAll()
-                awaitNotifications(0)
+                assertEquals(1, posts.get())
                 deliver(scheduler()) // Persisted local-day claim survives a fresh scheduler instance.
-                assertTrue(notifications.activeNotifications.isEmpty())
+                assertEquals(1, posts.get())
                 store.edit().remove("last_notified_day").commit()
                 progress.value = StudyProgress(1, 1, listOf(StudyDay(LocalDate.of(2030, 1, 1), 20, 20)))
                 deliver(scheduler)
-                assertTrue(notifications.activeNotifications.isEmpty())
+                assertEquals(1, posts.get())
                 progress.value = StudyProgress(0, 1, emptyList())
                 val yesterday = due.minusSeconds(86400).toEpochMilli()
                 store.edit().putLong("occurrence", yesterday).commit()
                 scheduler.receive(yesterday)
-                assertTrue(notifications.activeNotifications.isEmpty())
+                assertEquals(1, posts.get())
                 settings.value = settings.value.copy(reminderEnabled = false)
                 scheduler.reconcile()
                 assertEquals(-1L, store.getLong("occurrence", -1))
@@ -77,6 +95,67 @@ class ReminderSchedulerTest {
                 store.edit().clear().commit()
                 notifications.cancelAll()
             }
+        }
+
+    @Test
+    fun positiveDeliveryBecomesVisibleOnDevice() =
+        runBlocking<Unit> {
+            try {
+                store.edit().clear().commit()
+                notifications.cancelAll()
+                deliver(scheduler(AndroidReminderNotifications(context)))
+                awaitNotifications(1)
+            } finally {
+                settings.value = settings.value.copy(reminderEnabled = false)
+                scheduler().reconcile()
+                store.edit().clear().commit()
+                notifications.cancelAll()
+            }
+        }
+
+    @Test
+    fun disablingWhileContentReadIsSuspendedPreventsPosting() =
+        runBlocking<Unit> {
+            val entered = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            beforePreview = {
+                entered.complete(Unit)
+                release.await()
+            }
+            store
+                .edit()
+                .clear()
+                .putLong("occurrence", due.toEpochMilli())
+                .commit()
+            val delivery = async { scheduler().receive(due.toEpochMilli()) }
+            entered.await()
+            writeGuard.withLock { settings.value = settings.value.copy(reminderEnabled = false) }
+            release.complete(Unit)
+            delivery.await()
+            assertEquals(0, posts.get())
+            assertTrue(!store.contains("last_notified_day"))
+            scheduler().reconcile()
+            store.edit().clear().commit()
+        }
+
+    @Test
+    fun transientReadFailureArmsRecoveryAndSuccessfulRetryCancelsIt() =
+        runBlocking<Unit> {
+            failReads = true
+            scheduler().receive(due.toEpochMilli())
+            val retry =
+                PendingIntent.getBroadcast(
+                    context,
+                    1,
+                    Intent(context, ReminderReceiver::class.java).setAction(LocalReminderScheduler.ACTION_RETRY),
+                    PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+                )
+            assertTrue(retry != null)
+            failReads = false
+            scheduler().reconcile()
+            settings.value = settings.value.copy(reminderEnabled = false)
+            scheduler().reconcile()
+            store.edit().clear().commit()
         }
 
     private suspend fun awaitNotifications(count: Int) {
@@ -90,30 +169,38 @@ class ReminderSchedulerTest {
         scheduler.receive(due.toEpochMilli())
     }
 
-    private fun scheduler(): LocalReminderScheduler {
+    private fun scheduler(notificationSink: AndroidReminderNotifications = sink): LocalReminderScheduler {
         val preferences =
             object : SettingsRepository {
-                override val settings = this@ReminderSchedulerTest.settings
+                override val settings =
+                    flow {
+                        if (failReads) throw IOException("Read failed")
+                        emit(this@ReminderSchedulerTest.settings.value)
+                    }
 
                 override suspend fun setDailyGoal(goal: Int) {
-                    settings.value = settings.value.copy(dailyGoal = goal)
+                    this@ReminderSchedulerTest.settings.value =
+                        this@ReminderSchedulerTest.settings.value.copy(dailyGoal = goal)
                 }
 
                 override suspend fun setReminderEnabled(enabled: Boolean) {
-                    settings.value = settings.value.copy(reminderEnabled = enabled)
+                    this@ReminderSchedulerTest.settings.value =
+                        this@ReminderSchedulerTest.settings.value.copy(reminderEnabled = enabled)
                 }
 
                 override suspend fun setReminderTime(time: LocalTime) {
-                    settings.value = settings.value.copy(reminderTime = time)
+                    this@ReminderSchedulerTest.settings.value =
+                        this@ReminderSchedulerTest.settings.value.copy(reminderTime = time)
                 }
 
                 override suspend fun setAutoPronunciation(enabled: Boolean) {
-                    settings.value =
-                        settings.value.copy(autoPronunciation = enabled)
+                    this@ReminderSchedulerTest.settings.value =
+                        this@ReminderSchedulerTest.settings.value.copy(autoPronunciation = enabled)
                 }
 
                 override suspend fun setTheme(theme: AppTheme) {
-                    settings.value = settings.value.copy(theme = theme)
+                    this@ReminderSchedulerTest.settings.value =
+                        this@ReminderSchedulerTest.settings.value.copy(theme = theme)
                 }
 
                 override suspend fun completeOnboarding(
@@ -121,8 +208,8 @@ class ReminderSchedulerTest {
                     reminderEnabled: Boolean,
                     reminderTime: LocalTime,
                 ) {
-                    settings.value =
-                        settings.value.copy(
+                    this@ReminderSchedulerTest.settings.value =
+                        this@ReminderSchedulerTest.settings.value.copy(
                             dailyGoal = dailyGoal,
                             reminderEnabled = reminderEnabled,
                             reminderTime = reminderTime,
@@ -147,8 +234,19 @@ class ReminderSchedulerTest {
 
                 override fun observeProgress(deckId: String) = progress
 
-                override suspend fun preview(deckId: String) = listOf(PlannedCard("test", true))
+                override suspend fun preview(deckId: String): List<PlannedCard> {
+                    beforePreview()
+                    return listOf(PlannedCard("test", true))
+                }
             }
-        return LocalReminderScheduler(context, preferences, training, clock) { ZoneId.of("UTC") }
+        return LocalReminderScheduler(
+            context,
+            preferences,
+            training,
+            clock,
+            { ZoneId.of("UTC") },
+            writeGuard,
+            notificationSink,
+        )
     }
 }

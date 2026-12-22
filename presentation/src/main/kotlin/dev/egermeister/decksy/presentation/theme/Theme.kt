@@ -11,8 +11,8 @@ private val DarkColorScheme =
     darkColorScheme(
         primary = Color(0xFF3885FF),
         secondaryContainer = Color(0xFF3885FF),
-        onSecondaryContainer = Color.White,
-        onPrimary = Color.White,
+        onSecondaryContainer = Color(0xFF080C39),
+        onPrimary = Color(0xFF080C39),
         background = Color(0xFF101827),
         onBackground = Color(0xFFF9FAFF),
         surface = Color(0xFF222E40),
