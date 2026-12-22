@@ -3,9 +3,7 @@
 package dev.egermeister.decksy.presentation.navigation
 
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,9 +21,12 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import dev.egermeister.decksy.domain.AppTheme
 import dev.egermeister.decksy.presentation.R
-import dev.egermeister.decksy.presentation.designsystem.BrandMark
 import dev.egermeister.decksy.presentation.designsystem.PrimaryButton
 import dev.egermeister.decksy.presentation.designsystem.ScreenColumn
+import dev.egermeister.decksy.presentation.feature.home.DeckImportError
+import dev.egermeister.decksy.presentation.feature.home.HomeIntent
+import dev.egermeister.decksy.presentation.feature.home.HomeScreen
+import dev.egermeister.decksy.presentation.feature.home.HomeViewModel
 import dev.egermeister.decksy.presentation.feature.settings.OnboardingScreen
 import dev.egermeister.decksy.presentation.feature.settings.SettingsIntent
 import dev.egermeister.decksy.presentation.feature.settings.SettingsScreen
@@ -115,9 +116,12 @@ private fun ShellNavigation(
                             if (stack.lastOrNull() == Settings) stack.removeLastOrNull()
                         }
                     Home ->
-                        HomePlaceholder(currentState.deckAvailable, retry) {
-                            if (stack.lastOrNull() == Home) stack.add(Settings)
-                        }
+                        HomeRoute(
+                            currentState.deckAvailable,
+                            retry,
+                            settings = { if (stack.lastOrNull() == Home) stack.add(Settings) },
+                            training = { id -> if (stack.lastOrNull() == Home) stack.add(Training(id)) },
+                        )
                     is Training -> Placeholder(R.string.shell_training, home)
                     is Results -> Placeholder(R.string.shell_results, home)
                 }
@@ -150,26 +154,26 @@ private fun SettingsRoute(
 }
 
 @Composable
-private fun HomePlaceholder(
+private fun HomeRoute(
     available: Boolean?,
     retry: () -> Unit,
     settings: () -> Unit,
+    training: (String) -> Unit,
 ) {
-    ScreenColumn {
-        TextButton(onClick = settings) { Text(stringResource(R.string.settings)) }
-        BrandMark()
-        Text(stringResource(R.string.today), style = MaterialTheme.typography.headlineLarge)
-        when (available) {
-            null -> Text(stringResource(R.string.loading))
-            false -> {
-                Text(stringResource(R.string.bundled_deck_unavailable))
-                PrimaryButton(stringResource(R.string.retry), onClick = retry)
-            }
-            true -> {
-                Text(stringResource(R.string.bundled_deck_name))
-                Text(stringResource(R.string.shell_home))
-            }
-        }
+    val model = hiltViewModel<HomeViewModel>()
+    val state by model.state.collectAsStateWithLifecycle()
+    val openTraining by rememberUpdatedState(training)
+    LaunchedEffect(model) { model.effects.collect { openTraining(it.sessionId) } }
+    LaunchedEffect(available) { if (available == true) model.onIntent(HomeIntent.Refresh) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (available == true) model.onIntent(HomeIntent.Refresh)
+    }
+    if (available == true) {
+        HomeScreen(state, model::onIntent, settings)
+    } else if (available == null) {
+        ScreenColumn { Text(stringResource(R.string.loading)) }
+    } else {
+        DeckImportError(retry)
     }
 }
 
