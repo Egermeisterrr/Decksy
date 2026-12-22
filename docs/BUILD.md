@@ -27,7 +27,7 @@ python3 scripts/validate_dictionary.py --baseline /tmp/decksy-previous.json
 
 Detekt and ktlint inspect checked-in Kotlin sources. Android Lint runs for the app and both Android libraries. Generated build output is outside the static source checks. Fix findings at the source. When a rule needs an exception, scope it to the relevant declaration and explain why in code. Keep the checks free of baselines.
 
-On an emulator or device, run `./gradlew :data:connectedDebugAndroidTest :app:connectedDebugAndroidTest`. The data tests use isolated Room databases for import, restart, validation, rollback and update checks, plus training plans, duplicate/concurrent intents, midnight and zone changes, goal snapshots, cancellation, exclusion Undo and daily credit beyond the goal. Training tests also cover delayed callbacks across Undo and repository restarts, retained session content after dictionary retirement, ordered active-session lookup and migration from the exported v1 schema. Pure repetition, selection and streak tests run with `:domain:test`. The app launch test exercises the production Hilt binding and the packaged asset. Preferences DataStore tests run with `:data:testDebugUnitTest` using temporary files.
+On an Android Emulator, select its verified virtual serial with `ANDROID_SERIAL` and run `./gradlew :data:connectedDebugAndroidTest :app:connectedDebugAndroidTest`. The data tests use isolated Room databases for import, restart, validation, rollback and update checks, plus training plans, duplicate/concurrent intents, midnight and zone changes, goal snapshots, cancellation, exclusion Undo and daily credit beyond the goal. Training tests also cover delayed callbacks across Undo and repository restarts, retained session content after dictionary retirement, ordered active-session lookup and migration from the exported v1 schema. Pure repetition, selection and streak tests run with `:domain:test`. The app launch test exercises the production Hilt binding and the packaged asset. Preferences DataStore tests run with `:data:testDebugUnitTest` using temporary files.
 
 ## Hosted checks and review
 
@@ -44,3 +44,16 @@ After both Linux CI jobs report on a real PR, the repository owner performs thes
 3. Use an open, merge-ready PR with a failing required check and confirm that GitHub blocks merging. Restore the passing check without merging the test change. Record the observed configuration and checks in the issue.
 
 The repository owner performs the final squash merge. The workflow and this checklist do not change GitHub repository settings.
+
+## Testing environments
+
+1. Start with JVM tests, static checks and builds when these cover the change.
+2. Prefer experimental Google Android CLI apksim for runtime scenarios confirmed compatible with the installed version: app launch, screenshots, UI smoke checks and local storage. Existing Compose instrumentation may fail in the simulator even when rendering works (for example, Espresso input API incompatibility); run that suite on the emulator without changing or disabling it. Inspect `ANDROID_CLI_APKSIM=1 android --no-metrics apksim -- help` before use; commands and fidelity can change. Record the CLI version, APK revision, environment, exact checks and results. Do not infer support from a successful launch.
+3. Use an Android Emulator for unsupported or unconfirmed behavior, permissions, notifications, alarms, background execution, lifecycle/process recreation, TTS, other Android versions and release regression. Reproduce suspected simulator defects there before changing application code. Existing required instrumented checks remain required; do not skip or weaken tests for apksim.
+4. Physical devices are excluded from development verification. Report scenarios that cannot be checked with available virtual tools.
+
+Use a named persistent apksim instance for storage checks. In ADB mode select a dedicated loopback port to avoid emulator serial collisions. Always pass `adb -s <virtual-serial>`; scope Gradle connected tests with `ANDROID_SERIAL=<virtual-serial>` and confirm the target is virtual first. Run one Android environment and one heavy build at a time. Stop only instances started for the task.
+
+Keep machine paths, AVD names, memory settings, logs and measurements outside Git. Prefer existing local launcher commands where configured. Do not change application code or dependencies to accommodate the simulator. Android Studio device selection, debugger support and Logcat must be verified separately; ADB visibility alone does not establish full IDE compatibility.
+
+Official installation and general CLI documentation: [Android CLI](https://developer.android.com/cli). Simulator limitations reported by others are leads for verification, not Decksy test results.
