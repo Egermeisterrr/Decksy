@@ -1,5 +1,7 @@
 package dev.egermeister.decksy.data
 
+import androidx.room.AutoMigration
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -51,6 +53,7 @@ internal data class CardEntity(
     ],
     indices = [Index(value = ["deckId", "direction", "excluded", "dueAt"])],
 )
+@kotlinx.serialization.Serializable
 internal data class CardProgressEntity(
     val deckId: String,
     val cardId: String,
@@ -109,6 +112,7 @@ internal data class SessionSlotEntity(
     val answeredAt: Long?,
     val localDate: String?,
     val undoSnapshot: String?,
+    @ColumnInfo(defaultValue = "0") val attempt: Long = 0,
 )
 
 @Entity(tableName = "study_days")
@@ -146,9 +150,14 @@ internal interface DeckDao {
         SessionSlotEntity::class,
         StudyDayEntity::class,
     ],
-    version = 1,
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
     exportSchema = true,
 )
 internal abstract class DecksyDatabase : RoomDatabase() {
+    abstract fun sessionDao(): SessionDao
+
+    abstract fun trainingDao(): TrainingDao
+
     abstract fun deckDao(): DeckDao
 }
