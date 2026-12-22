@@ -1,3 +1,9 @@
 <resources>
     <string name="app_name">Decksy</string>
+    <string name="reminder_channel">Daily study reminders</string>
+    <string name="reminder_start">A few words today? Open Decksy to practice.</string>
+    <plurals name="reminder_remaining">
+        <item quantity="one">%d card left to reach your daily goal.</item>
+        <item quantity="other">%d cards left to reach your daily goal.</item>
+    </plurals>
 </resources>

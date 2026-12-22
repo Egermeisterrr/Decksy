@@ -1,0 +1,169 @@
+@file:Suppress("FunctionNaming", "ktlint:standard:function-naming") // Compose naming convention.
+
+package dev.egermeister.decksy.presentation.navigation
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.res.stringResource
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
+import dev.egermeister.decksy.domain.AppTheme
+import dev.egermeister.decksy.presentation.R
+import dev.egermeister.decksy.presentation.designsystem.BrandMark
+import dev.egermeister.decksy.presentation.designsystem.PrimaryButton
+import dev.egermeister.decksy.presentation.designsystem.ScreenColumn
+import dev.egermeister.decksy.presentation.feature.settings.OnboardingScreen
+import dev.egermeister.decksy.presentation.feature.settings.SettingsScreen
+import dev.egermeister.decksy.presentation.feature.settings.SettingsViewModel
+import dev.egermeister.decksy.presentation.theme.DecksyTheme
+import kotlinx.serialization.Serializable
+
+@Serializable data object Onboarding : NavKey
+
+@Serializable data object Home : NavKey
+
+@Serializable data object Settings : NavKey
+
+@Serializable data class Training(
+    val sessionId: String,
+) : NavKey
+
+@Serializable data class Results(
+    val sessionId: String,
+) : NavKey
+
+@Composable
+fun DecksyApp(
+    onTheme: (Boolean) -> Unit,
+    showMessage: (String) -> Unit,
+    viewModel: ShellViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val dark =
+        when (state.settings?.theme ?: AppTheme.SYSTEM) {
+            AppTheme.SYSTEM -> isSystemInDarkTheme()
+            AppTheme.LIGHT -> false
+            AppTheme.DARK -> true
+        }
+    LaunchedEffect(dark) { onTheme(dark) }
+    DecksyTheme(dark) {
+        if (state.settings == null) {
+            ScreenColumn { Text(stringResource(R.string.loading)) }
+        } else {
+            ShellNavigation(state, showMessage) { viewModel.onIntent(ShellIntent.RETRY) }
+        }
+    }
+}
+
+@Composable
+private fun ShellNavigation(
+    state: ShellState,
+    showMessage: (String) -> Unit,
+    retry: () -> Unit,
+) {
+    // NavDisplay may retain an entry while import/settings continue changing.
+    val currentState by rememberUpdatedState(state)
+    val completed = state.settings?.onboardingCompleted == true
+    val stack = rememberNavBackStack(if (completed) Home else Onboarding)
+    val home = {
+        stack.clear()
+        stack.add(Home)
+        Unit
+    }
+    LaunchedEffect(completed) {
+        if (completed && Onboarding in stack) home()
+        if (!completed && stack.lastOrNull() != Onboarding) {
+            stack.clear()
+            stack.add(Onboarding)
+        }
+    }
+    NavDisplay(
+        backStack = stack,
+        onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
+        entryDecorators =
+            listOf(
+                rememberSaveableStateHolderNavEntryDecorator(),
+                rememberViewModelStoreNavEntryDecorator(),
+            ),
+        entryProvider = { key ->
+            NavEntry(key) {
+                when (key) {
+                    Onboarding, Settings ->
+                        SettingsRoute(key == Onboarding, showMessage) {
+                            if (stack.lastOrNull() == Settings) stack.removeLastOrNull()
+                        }
+                    Home ->
+                        HomePlaceholder(currentState.deckAvailable, retry) {
+                            if (stack.lastOrNull() == Home) stack.add(Settings)
+                        }
+                    is Training -> Placeholder(R.string.shell_training, home)
+                    is Results -> Placeholder(R.string.shell_results, home)
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun SettingsRoute(
+    onboarding: Boolean,
+    showMessage: (String) -> Unit,
+    back: () -> Unit,
+) {
+    val model = hiltViewModel<SettingsViewModel>()
+    val state by model.state.collectAsStateWithLifecycle()
+    val error = stringResource(R.string.save_failed)
+    LaunchedEffect(model) { model.effects.collect { showMessage(error) } }
+    if (onboarding) {
+        state.settings?.let { OnboardingScreen(it, model::onIntent) }
+    } else {
+        SettingsScreen(state, model::onIntent, back)
+    }
+}
+
+@Composable
+private fun HomePlaceholder(
+    available: Boolean?,
+    retry: () -> Unit,
+    settings: () -> Unit,
+) {
+    ScreenColumn {
+        TextButton(onClick = settings) { Text(stringResource(R.string.settings)) }
+        BrandMark()
+        Text(stringResource(R.string.today), style = MaterialTheme.typography.headlineLarge)
+        when (available) {
+            null -> Text(stringResource(R.string.loading))
+            false -> {
+                Text(stringResource(R.string.bundled_deck_unavailable))
+                PrimaryButton(stringResource(R.string.retry), onClick = retry)
+            }
+            true -> {
+                Text(stringResource(R.string.bundled_deck_name))
+                Text(stringResource(R.string.shell_home))
+            }
+        }
+    }
+}
+
+@Composable
+private fun Placeholder(
+    label: Int,
+    done: () -> Unit,
+) {
+    ScreenColumn {
+        Text(stringResource(label))
+        PrimaryButton(stringResource(R.string.done), onClick = done)
+    }
+}
