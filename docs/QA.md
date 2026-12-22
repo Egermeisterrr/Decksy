@@ -27,4 +27,4 @@ These are planned checks. Record actual results in the corresponding PR. A stage
 
 - JVM first. Use JUnit, kotlinx-coroutines-test, Turbine and small fakes. Use MockK where fakes obscure the assertion. Inject time, zone and randomness.
 - Room instrumentation for rollback, migration and restart. Compose UI tests for the main journey. Run device checks separately until emulator CI is in scope.
-- For step 8 ([#17](https://github.com/Egermeisterrr/Decksy/issues/17)), record commit, API level, device, theme, test IDs, observed outcome and linked bugs. Exercise API 29 and a recent Android release. Use an actual device for speech and reboot when available. Never mark unrun checks as passed.
+- For step 8 ([#17](https://github.com/Egermeisterrr/Decksy/issues/17)), record commit, API level, device, theme, test IDs, observed outcome and linked bugs. Exercise API 29 and a recent Android release. Use an Android Emulator for speech and reboot checks; physical devices are excluded from development verification. Follow the [testing environments](BUILD.md#testing-environments) and report unavailable capabilities. Never mark unrun checks as passed.

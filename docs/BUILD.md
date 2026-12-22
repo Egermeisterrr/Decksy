@@ -22,7 +22,7 @@ The dictionary check needs Python 3.9 or newer and uses the standard library. Pa
 
 Detekt and ktlint inspect checked-in Kotlin sources. Android Lint runs for the app and both Android libraries. Generated build output is outside the static source checks. Fix findings at the source. When a rule needs an exception, scope it to the relevant declaration and explain why in code. Keep the checks free of baselines.
 
-On an emulator or device, run `./gradlew :data:connectedDebugAndroidTest :app:connectedDebugAndroidTest`. The data tests use isolated Room databases for import, restart, validation, rollback and update checks. The app launch test exercises the production Hilt binding and the packaged asset. Preferences DataStore tests run with `:data:testDebugUnitTest` using temporary files.
+On an Android Emulator, select its verified virtual serial with `ANDROID_SERIAL` and run `./gradlew :data:connectedDebugAndroidTest :app:connectedDebugAndroidTest`. The data tests use isolated Room databases for import, restart, validation, rollback and update checks. The app launch test exercises the production Hilt binding and the packaged asset. Preferences DataStore tests run with `:data:testDebugUnitTest` using temporary files.
 
 ## Hosted checks and review
 
