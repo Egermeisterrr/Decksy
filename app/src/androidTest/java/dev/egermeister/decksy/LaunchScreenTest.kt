@@ -1,26 +1,104 @@
 package dev.egermeister.decksy
 
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.printToLog
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import dagger.hilt.android.EntryPointAccessors
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import dev.egermeister.decksy.presentation.R as PresentationResources
 
 @RunWith(AndroidJUnit4::class)
 class LaunchScreenTest {
-    @get:Rule
-    val compose = createAndroidComposeRule<MainActivity>()
+    @get:Rule val compose = createEmptyComposeRule()
+    private lateinit var scenario: ActivityScenario<MainActivity>
+    private val preferences get() =
+        EntryPointAccessors
+            .fromApplication(
+                InstrumentationRegistry.getInstrumentation().targetContext,
+                SettingsTestAccess::class.java,
+            ).preferences()
+
+    @Before fun freshPreferences() =
+        runBlocking {
+            preferences.edit { it.clear() }
+            Unit
+        }
+
+    @After fun closeActivity() {
+        if (::scenario.isInitialized) scenario.close()
+    }
+
+    @Test fun completedOnboardingLaunchesHome() =
+        runBlocking {
+            preferences.edit { it[booleanPreferencesKey("onboarding_completed")] = true }
+            scenario = ActivityScenario.launch(MainActivity::class.java)
+            awaitText("Everyday English")
+            compose.onNodeWithText("Start learning").assertDoesNotExist()
+            scenario.recreate()
+            awaitText("Today")
+        }
 
     @Test
-    fun launchResolvesBundledDeckFromProductionGraph() {
-        val deckName = compose.activity.getString(PresentationResources.string.bundled_deck_name)
-        compose.waitUntil(timeoutMillis = 5_000) {
-            compose.onAllNodesWithText(deckName).fetchSemanticsNodes().isNotEmpty()
+    fun onboardingSettingsPersistAcrossRecreationAndBackReturnsHome() {
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        awaitText("Start learning")
+        compose.onNodeWithText("20").assertIsSelected()
+        compose.onNodeWithText("Reminder time").assertIsNotEnabled()
+        compose.onNodeWithText("Start learning").performScrollTo().performClick()
+        awaitText("Everyday English")
+        compose.onNodeWithText("Everyday English").assertIsDisplayed()
+        compose.onNodeWithText("Settings").performClick()
+        awaitText("Daily goal ·", substring = true)
+        listOf(10, 20, 30, 50, 100).forEach { goal ->
+            compose.onNodeWithText("Daily goal ·", substring = true).performScrollTo().performClick()
+            compose.onNodeWithText(goal.toString()).performClick()
+            compose.waitUntil(5_000) {
+                compose.onAllNodesWithText("Daily goal · $goal cards").fetchSemanticsNodes().isNotEmpty()
+            }
         }
-        compose.onNodeWithText(deckName).assertIsDisplayed()
+        listOf("Dark", "Light", "System").forEach { theme ->
+            compose.onNodeWithText("Theme ·", substring = true).performScrollTo().performClick()
+            compose.onNodeWithText(theme).performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithText("Theme · $theme").fetchSemanticsNodes().isNotEmpty() }
+        }
+        scenario.recreate()
+        awaitText("Daily goal · 100 cards")
+        compose.onNodeWithText("Daily goal · 100 cards").assertIsDisplayed()
+        compose.onNodeWithText("Back").performScrollTo().performClick()
+        compose.onNodeWithText("Today").assertIsDisplayed()
+        scenario.recreate()
+        awaitText("Today")
+        compose.onNodeWithText("Today").assertIsDisplayed()
+    }
+
+    private fun awaitText(
+        text: String,
+        substring: Boolean = false,
+    ) {
+        try {
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (error: ComposeTimeoutException) {
+            compose.onRoot(useUnmergedTree = true).printToLog("DecksyTest")
+            throw error
+        }
     }
 }

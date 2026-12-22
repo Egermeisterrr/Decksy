@@ -14,6 +14,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dev.egermeister.decksy.domain.DeckRepository
 import dev.egermeister.decksy.domain.SettingsRepository
+import dev.egermeister.decksy.domain.SettingsWriteGuard
 import dev.egermeister.decksy.domain.TrainingRepository
 import java.time.Clock
 import java.time.ZoneId
@@ -36,6 +37,10 @@ internal interface StorageBindings {
 @Module
 @InstallIn(SingletonComponent::class)
 internal object StorageModule {
+    @Provides
+    @Singleton
+    fun settingsWriteGuard(): SettingsWriteGuard = SettingsWriteGuard()
+
     @Provides
     @Singleton
     fun trainingRepository(

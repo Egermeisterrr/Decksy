@@ -1,50 +1,47 @@
 package dev.egermeister.decksy.presentation.theme
 
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
 
 private val DarkColorScheme =
     darkColorScheme(
-        primary = Purple80,
-        secondary = PurpleGrey80,
-        tertiary = Pink80,
+        primary = Color(0xFF3885FF),
+        secondaryContainer = Color(0xFF3885FF),
+        onSecondaryContainer = Color(0xFF080C39),
+        onPrimary = Color(0xFF080C39),
+        background = Color(0xFF101827),
+        onBackground = Color(0xFFF9FAFF),
+        surface = Color(0xFF222E40),
+        onSurface = Color(0xFFF9FAFF),
+        surfaceVariant = Color(0xFF2C394D),
+        onSurfaceVariant = Color(0xFFBBC9E2),
     )
-
 private val LightColorScheme =
     lightColorScheme(
-        primary = Purple40,
-        secondary = PurpleGrey40,
-        tertiary = Pink40,
+        primary = Color(0xFF064BFF),
+        secondaryContainer = Color(0xFF064BFF),
+        onSecondaryContainer = Color.White,
+        onPrimary = Color.White,
+        background = Color(0xFFFFFBF7),
+        onBackground = Color(0xFF080C39),
+        surface = Color.White,
+        onSurface = Color(0xFF080C39),
+        surfaceVariant = Color(0xFFEAF0FF),
+        onSurfaceVariant = Color(0xFF4A5C85),
     )
 
 @Composable
-@Suppress("FunctionNaming", "ktlint:standard:function-naming") // Compose UI functions use PascalCase.
+@Suppress("FunctionNaming", "ktlint:standard:function-naming") // Compose naming convention.
 fun DecksyTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    val colorScheme =
-        when {
-            dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-                val context = LocalContext.current
-                if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-            }
-
-            darkTheme -> DarkColorScheme
-            else -> LightColorScheme
-        }
-
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
         typography = Typography,
         content = content,
     )

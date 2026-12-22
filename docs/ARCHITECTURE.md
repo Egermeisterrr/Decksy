@@ -13,7 +13,7 @@ The application uses namespace and application ID `dev.egermeister.decksy`, minS
 
 Use Kotlin DSL, Gradle wrapper, `gradle/libs.versions.toml`, Hilt and KSP. No convention plugin or separate feature modules initially. Prefer `implementation` and internal visibility. Keep Android SDK, Room, JSON and Hilt APIs out of domain. Bind pure domain constructors in DI providers where needed.
 
-The launch screen seeds the bundled deck through the domain `DeckRepository` contract. Hilt binds it to Room in `:data` and injects it into `:app`. Presentation receives the resulting availability state. `SettingsRepository` exposes preferences from one DataStore file. TrainingRepository is backed by Room transactions for ordered plans, grading, daily credit and one-step exclusion Undo. Pure LearningEngine rules in domain implement selection and scheduling; streaks are derived from day history.
+The shell ViewModel imports the bundled deck through the domain `DeckRepository` contract and exposes loading, retry and availability state. Hilt binds it to Room in `:data`. Onboarding is completed atomically in DataStore; the restorable Navigation 3 stack replaces setup with one Home entry. Entry decorators retain saved state and scope Hilt settings ViewModels to each destination. Home, training and results remain placeholders until their delivery steps. `SettingsRepository` exposes preferences from one DataStore file. TrainingRepository is backed by Room transactions for ordered plans, grading, daily credit and one-step exclusion Undo. Pure LearningEngine rules in domain implement selection and scheduling; streaks are derived from day history.
 
 ## Boundaries
 
@@ -23,6 +23,9 @@ The launch screen seeds the bundled deck through the domain `DeckRepository` con
 - Data maps storage models to domain. Use Room transactions for operations that must commit together. Do not expose DAO, Context or Entity to screens. Never assume a transaction covers DataStore and Room.
 
 ## Presentation contract
+
+Preference write queues finish accepted edits after their entry is cleared, then close their worker scope. Settings observations refresh at local midnight and on resume. Settings read failures surface a retry action without substituting defaults or reopening onboarding. The shell owns the startup preference observation; the Activity schedules reminders only from successful observations and lifecycle reconciliation.
+
 
 Use one `onIntent` entry per screen ViewModel, a small shared BaseViewModel for read-only StateFlow and Channel effects, and pure reducers for complex training transitions. StateFlow update lambdas may rerun. Keep I/O, randomization, navigation and analytics outside them. A single collector receives transient effects via `receiveAsFlow()`. Persist information required for recovery, including completed session ID, instead of relying on a one-off event.
 
@@ -70,6 +73,9 @@ The production training binding injects a UTC Clock, reads the current system Zo
 Verify the v1 counts and uniqueness before shipping. Keep future deck versions free to change these editorial targets deliberately. Decode and validate before transaction. Seed atomically once per version. Check version again inside the transaction. Update content by stable key without replacing progress or cascading deletes. Retire removed entries while referenced. A bad upgrade must leave the last valid deck intact.
 
 ## Daily reminders
+
+`LocalReminderScheduler` implements the domain scheduling port in app. It persists one pending occurrence and the last notified local date in private platform preferences, independently of learning progress. A mutex serializes reconciliation and delivery; the receiver validates the persisted occurrence before claiming a date. A shared settings-write guard orders persisted preference changes against the final settings read and notification post, including an opt-out during suspended content reads. Claims precede notification posting for at-most-once delivery after a process restart. A crash between claim and post can omit that day's reminder. Failed rearming attempts register a separate inexact recovery alarm approximately five minutes later; successful reconciliation cancels that recovery token. Alarm registration precedes persisting its occurrence. If AlarmManager itself remains unavailable, registration can still fail and is logged. Settings observations and Activity start reconcile without requesting permission; receiver work has a bounded timeout and always finishes its pending result. Pure time rules accept explicit instants and zones, including DST gaps and overlaps. Clock and the current-zone provider are injected.
+
 
 Use AlarmManager RTC_WAKEUP, `setAndAllowWhileIdle` and an explicit immutable broadcast PendingIntent with stable identity. Reschedule one local occurrence each time. Use the same identity when replacing and canceling. No exact alarm permission, periodic worker or persistent service. The user-selected time is approximate.
 

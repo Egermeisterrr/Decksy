@@ -31,3 +31,14 @@ Below goal · first crossing · extra session · settings. The light board shows
 - Keep the lesson free of settings, daily counts and streaks. Keep the card text horizontal even when the decorative backing is tilted. A vertical-axis flip takes about 300 ms. Slide to the next item. Respect reduced motion. The flame is static.
 - Support compact screens, large text and long phrases. Wrap without clipping. Maintain 48 dp touch targets and accessible names for close, replay and settings. Announce progress and streak state with text. Avoid exposing the hidden answer to accessibility until flipped.
 - Preview a long phrase, a two-line translation, disabled reminder time, Undo, an empty deck, an import error and unavailable speech. See [the spec](SPECIFICATION.md) for behavior beyond the boards.
+
+## D05 implementation evidence
+
+Runtime captures from the UI shell, compared with the first flow panels and the settings panels above:
+
+| Theme | First launch | Settings |
+|---|---|---|
+| Light | [Onboarding](design/d05/onboarding-light.png) | [Reminder off](design/d05/settings-light.png) |
+| Dark | [Onboarding](design/d05/onboarding-dark.png) | [Reminder on](design/d05/settings-dark.png) |
+
+Home, training and results remain placeholders for their delivery steps. These captures do not represent the later study screens.

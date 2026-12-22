@@ -1,4 +1,33 @@
 <resources>
     <string name="bundled_deck_name">Everyday English</string>
     <string name="bundled_deck_unavailable">The bundled deck is unavailable.</string>
+    <string name="brand_name">Decksy</string>
+    <string name="set_daily_goal">Set your daily goal</string>
+    <string name="cards_per_day">Cards per day</string>
+    <string name="daily_reminder">Daily reminder</string>
+    <string name="reminder_time">Reminder time</string>
+    <string name="notification_denied">Notifications are unavailable. You can keep learning and enable them in system settings.</string>
+    <string name="notification_settings">Notification settings</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="start_learning">Start learning</string>
+    <string name="back">Back</string>
+    <string name="settings">Settings</string>
+    <string name="daily_goal_value">Daily goal · %1$d cards</string>
+    <string name="goal_tomorrow">Your new daily goal starts tomorrow.</string>
+    <string name="auto_pronunciation">Auto pronunciation</string>
+    <string name="theme">Theme</string>
+    <string name="theme_value">Theme · %1$s</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="save_failed">Could not save your changes. Please try again.</string>
+    <string name="today">Today</string>
+    <string name="shell_home">Your learning space is ready.</string>
+    <string name="shell_training">Training is coming in the next step.</string>
+    <string name="shell_results">Session results</string>
+    <string name="done">Done</string>
+    <string name="retry">Retry</string>
+    <string name="loading">Preparing your deck…</string>
+    <string name="settings_read_failed">Could not read your settings. Please try again.</string>
 </resources>
