@@ -58,4 +58,22 @@
         <item>MON</item><item>TUE</item><item>WED</item><item>THU</item>
         <item>FRI</item><item>SAT</item><item>SUN</item>
     </string-array>
+    <string name="close_training">Close training</string>
+    <string name="flip_card">Flip card</string>
+    <string name="replay_term">Pronounce English term</string>
+    <string name="tap_to_flip">Tap to flip</string>
+    <string name="already_know">I already know this word</string>
+    <string name="again">Again</string>
+    <string name="hard">Hard</string>
+    <string name="got_it">Got it</string>
+    <string name="already_known">Already known</string>
+    <string name="marked_known">Marked as known</string>
+    <string name="undo">Undo</string>
+    <string name="training_read_failed">Could not load your session. Please try again.</string>
+    <string name="speech_unavailable">Offline English speech is unavailable. You can keep learning and install an English voice in system settings.</string>
+    <string name="nice_work">Nice work!</string>
+    <string name="goal_reached">Goal reached!</string>
+    <string name="great_job">Great job!</string>
+    <string name="this_session">This session</string>
+    <string name="more_cards">10 more cards</string>
 </resources>

@@ -196,6 +196,7 @@ internal class RoomTrainingRepository(
                     it.answeredAt?.let(Instant::ofEpochMilli),
                     it.localDate?.let(LocalDate::parse),
                     it.attempt,
+                    undoAvailable = it.undoSnapshot != null,
                 )
             },
             nextSlot,

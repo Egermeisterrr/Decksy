@@ -146,12 +146,36 @@ class RoomTrainingRepositoryTest {
             repository.submit(session.identity(9), Answer.KNOWN)
             val today = LocalDate.of(2026, 1, 1)
             assertEquals(1, streak(repository.observeProgress(DECK).first().days, today))
+            assertTrue(
+                repository
+                    .observeSession(session.id)
+                    .first()!!
+                    .slots
+                    .last()
+                    .undoAvailable,
+            )
             assertTrue(repository.undoExclusion(session.identity(9)))
+            assertFalse(
+                repository
+                    .observeSession(session.id)
+                    .first()!!
+                    .slots
+                    .last()
+                    .undoAvailable,
+            )
             assertEquals(9, repository.observeProgress(DECK).first().seen)
             assertEquals(0, streak(repository.observeProgress(DECK).first().days, today))
             val reopened = repository.start(DECK)!!
             repository.submit(reopened.identity(9), Answer.KNOWN)
             assertTrue(repository.dismissUndo(reopened.identity(9)))
+            assertFalse(
+                repository
+                    .observeSession(session.id)
+                    .first()!!
+                    .slots
+                    .last()
+                    .undoAvailable,
+            )
             assertFalse(repository.undoExclusion(reopened.identity(9)))
         }
 

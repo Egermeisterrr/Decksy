@@ -31,6 +31,7 @@ import dev.egermeister.decksy.presentation.feature.settings.OnboardingScreen
 import dev.egermeister.decksy.presentation.feature.settings.SettingsIntent
 import dev.egermeister.decksy.presentation.feature.settings.SettingsScreen
 import dev.egermeister.decksy.presentation.feature.settings.SettingsViewModel
+import dev.egermeister.decksy.presentation.feature.training.TrainingRoute
 import dev.egermeister.decksy.presentation.theme.DecksyTheme
 import kotlinx.serialization.Serializable
 
@@ -122,8 +123,14 @@ private fun ShellNavigation(
                             settings = { if (stack.lastOrNull() == Home) stack.add(Settings) },
                             training = { id -> if (stack.lastOrNull() == Home) stack.add(Training(id)) },
                         )
-                    is Training -> Placeholder(R.string.shell_training, home)
-                    is Results -> Placeholder(R.string.shell_results, home)
+                    is Training, is Results -> {
+                        StudyRoute(key, home) { destination ->
+                            if (stack.lastOrNull() == key) {
+                                stack.removeLastOrNull()
+                                stack.add(destination)
+                            }
+                        }
+                    }
                 }
             }
         },
@@ -178,12 +185,13 @@ private fun HomeRoute(
 }
 
 @Composable
-private fun Placeholder(
-    label: Int,
-    done: () -> Unit,
+private fun StudyRoute(
+    key: NavKey,
+    home: () -> Unit,
+    replace: (NavKey) -> Unit,
 ) {
-    ScreenColumn {
-        Text(stringResource(label))
-        PrimaryButton(stringResource(R.string.done), onClick = done)
-    }
+    val id = if (key is Training) key.sessionId else (key as Results).sessionId
+    TrainingRoute(id, key is Results, home, destination = { nextId, results ->
+        replace(if (results) Results(nextId) else Training(nextId))
+    })
 }
