@@ -2,13 +2,17 @@ package dev.egermeister.decksy
 
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.egermeister.decksy.domain.Answer
 import dev.egermeister.decksy.domain.DeckCard
 import dev.egermeister.decksy.domain.PlannedCard
 import dev.egermeister.decksy.domain.SlotIdentity
@@ -53,7 +57,6 @@ class TrainingSpeechTest {
                             state.value,
                             intents::add,
                             { slot -> claimed.add("${slot.sessionId}:${slot.index}:${slot.attempt}") },
-                            snackbar,
                             {},
                             factory,
                         )
@@ -100,7 +103,7 @@ class TrainingSpeechTest {
             DecksyTheme {
                 val snackbar = remember { SnackbarHostState() }
                 ScreenColumn {
-                    TrainingSpeechContent(sample(), {}, claimed::add, snackbar, {}, factory)
+                    TrainingSpeechContent(sample(), {}, claimed::add, {}, factory)
                     SnackbarHost(snackbar)
                 }
             }
@@ -110,6 +113,66 @@ class TrainingSpeechTest {
         compose.runOnIdle { ready!!.invoke() }
         compose.waitForIdle()
         compose.runOnIdle { assertEquals(listOf("first" to true), player.spoken) }
+    }
+
+    @Test fun unavailableSpeechDoesNotWaitForOrDismissExclusionUndo() {
+        val state = mutableStateOf(sample())
+        val player = FakeSpeech()
+        var ready: (() -> Unit)? = null
+        var restored = false
+        val factory =
+            SpeechFactory { _, initialized, unavailable ->
+                ready = initialized
+                player.unavailable = unavailable
+                player
+            }
+        compose.setContent {
+            DecksyTheme {
+                val snackbar = remember { SnackbarHostState() }
+                LaunchedEffect(state.value.undo) {
+                    if (state.value.undo != null &&
+                        snackbar.showSnackbar("Marked as known", "Undo") == SnackbarResult.ActionPerformed
+                    ) {
+                        state.value = sample()
+                        restored = true
+                    }
+                }
+                ScreenColumn {
+                    TrainingSpeechContent(state.value, { intent ->
+                        if (intent is TrainingIntent.Submit && intent.answer == Answer.KNOWN) {
+                            val session = state.value.session!!
+                            state.value =
+                                state.value.copy(
+                                    session =
+                                        session.copy(
+                                            nextSlot = 1,
+                                            slots =
+                                                session.slots.mapIndexed { index, slot ->
+                                                    if (index == 0) {
+                                                        slot.copy(answer = Answer.KNOWN, undoAvailable = true)
+                                                    } else {
+                                                        slot
+                                                    }
+                                                },
+                                        ),
+                                )
+                        }
+                    }, { false }, {}, factory)
+                    SnackbarHost(snackbar)
+                }
+            }
+        }
+        compose.runOnIdle { ready!!.invoke() }
+        compose.onNodeWithText("I already know this word").performScrollTo().performClick()
+        compose.onNodeWithText("Undo").assertExists()
+        compose.onNodeWithContentDescription("Pronounce English term").performClick()
+        compose
+            .onNodeWithText(
+                "Offline English speech is unavailable. You can keep learning and " +
+                    "install an English voice in system settings.",
+            ).assertExists()
+        compose.onNodeWithText("Undo").performScrollTo().performClick()
+        compose.runOnIdle { assertTrue(restored) }
     }
 
     private fun sample(): TrainingState {

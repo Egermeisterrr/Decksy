@@ -105,6 +105,8 @@ class LaunchScreenTest {
     @Test fun finalExclusionUndoResultsContinuationAndRecreation() =
         runBlocking {
             preferences.edit { it[booleanPreferencesKey("onboarding_completed")] = true }
+            scenario = ActivityScenario.launch(MainActivity::class.java)
+            awaitText("Start 10 cards")
             val access =
                 EntryPointAccessors.fromApplication(
                     InstrumentationRegistry.getInstrumentation().targetContext,
@@ -118,8 +120,6 @@ class LaunchScreenTest {
                     training.submit(SlotIdentity(session.id, index, slot.card.cardId, slot.attempt), Answer.GOT_IT),
                 )
             }
-            scenario = ActivityScenario.launch(MainActivity::class.java)
-            awaitText("Start 10 cards")
             compose.onNodeWithText("Start 10 cards").performScrollTo().performClick()
             awaitText("Tap to flip")
             scenario.recreate()

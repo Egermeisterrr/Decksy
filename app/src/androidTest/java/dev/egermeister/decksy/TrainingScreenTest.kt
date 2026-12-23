@@ -4,7 +4,12 @@ import android.graphics.Bitmap
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -130,6 +135,29 @@ class TrainingScreenTest {
                     0,
                 ),
         )
+    }
+
+    @Test fun outgoingSpeakerIsDisabledDuringTheCardSlide() {
+        val first = sample().session!!.slots.single()
+        val second =
+            first.copy(
+                card = first.card.copy(cardId = "second"),
+                content = first.content.copy(id = "second", term = "second"),
+            )
+        val session = TrainingSession("session", "deck", listOf(first, second), 0)
+        val state = mutableStateOf(sample().copy(session = session))
+        var spoken = 0
+        compose.setContent {
+            DecksyTheme { ScreenColumn { TrainingScreen(state.value, {}, { spoken++ }, {}) } }
+        }
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { state.value = state.value.copy(session = state.value.session!!.copy(nextSlot = 1)) }
+        compose.mainClock.advanceTimeBy(32)
+        val speaker = hasContentDescription("Pronounce English term")
+        compose.onNode(speaker and hasAnyAncestor(hasText("afford"))).assertIsNotEnabled().performClick()
+        compose.onNode(speaker and hasAnyAncestor(hasText("second"))).assertIsEnabled()
+        compose.runOnIdle { assertEquals(0, spoken) }
+        compose.mainClock.autoAdvance = true
     }
 
     private fun summary(count: Int) =

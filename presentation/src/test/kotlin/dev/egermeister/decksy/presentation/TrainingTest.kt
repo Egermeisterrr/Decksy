@@ -23,6 +23,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -236,15 +238,135 @@ class TrainingTest {
             it.onIntent(TrainingIntent.Load("session"))
         }
 
+    @Test fun undoWaitsForPostcommitReadAndRejectsQueuedDismissalOfRestoredAttempt() =
+        runTest(dispatcher) {
+            val model = model()
+            runCurrent()
+            val slot = model.state.value.identity!!
+            repository.readGate = CompletableDeferred()
+            model.onIntent(TrainingIntent.Submit(slot, Answer.KNOWN))
+            runCurrent()
+            assertTrue(model.state.value.busy)
+            assertEquals(slot, model.state.value.undo)
+            model.onIntent(TrainingIntent.Undo(slot))
+            model.onIntent(TrainingIntent.DismissUndo(slot))
+            runCurrent()
+            assertEquals(0, repository.undos)
+            assertEquals(0, repository.dismissals)
+            repository.readGate!!.complete(Unit)
+            runCurrent()
+            assertEquals(1, repository.undos)
+            assertEquals(0, repository.dismissals)
+            assertEquals(
+                slot.index,
+                model.state.value.identity!!
+                    .index,
+            )
+            assertEquals(
+                slot.attempt + 1,
+                model.state.value.identity!!
+                    .attempt,
+            )
+            assertFalse(model.state.value.busy)
+        }
+
+    @Test fun dismissalWaitsBehindFailedRatingAndExpiresUndoWithoutRecreation() =
+        runTest(dispatcher) {
+            val model = model()
+            runCurrent()
+            val excluded = model.state.value.identity!!
+            model.onIntent(TrainingIntent.Submit(excluded, Answer.KNOWN))
+            runCurrent()
+            val current = model.state.value.identity!!
+            model.onIntent(TrainingIntent.Flip(current))
+            repository.gate = CompletableDeferred()
+            repository.failure = IOException("write failed")
+            model.onIntent(TrainingIntent.Submit(current, Answer.GOT_IT))
+            runCurrent()
+            model.onIntent(TrainingIntent.DismissUndo(excluded))
+            runCurrent()
+            assertEquals(0, repository.dismissals)
+            repository.gate!!.complete(Unit)
+            runCurrent()
+            assertEquals(1, repository.dismissals)
+            assertEquals(null, model.state.value.undo)
+            assertEquals(current, model.state.value.identity)
+            assertFalse(model.state.value.busy)
+        }
+
+    @Test fun queuedUndoAndDismissalCannotReverseALaterAcceptedAnswer() =
+        runTest(dispatcher) {
+            val model = model()
+            runCurrent()
+            val excluded = model.state.value.identity!!
+            model.onIntent(TrainingIntent.Submit(excluded, Answer.KNOWN))
+            runCurrent()
+            val current = model.state.value.identity!!
+            model.onIntent(TrainingIntent.Flip(current))
+            repository.gate = CompletableDeferred()
+            model.onIntent(TrainingIntent.Submit(current, Answer.GOT_IT))
+            runCurrent()
+            model.onIntent(TrainingIntent.Undo(excluded))
+            model.onIntent(TrainingIntent.DismissUndo(excluded))
+            repository.gate!!.complete(Unit)
+            runCurrent()
+            assertEquals(0, repository.undos)
+            assertEquals(0, repository.dismissals)
+            assertEquals(
+                2,
+                model.state.value.session!!
+                    .nextSlot,
+            )
+            assertEquals(
+                Answer.KNOWN,
+                model.state.value.session!!
+                    .slots
+                    .first()
+                    .answer,
+            )
+        }
+
+    @Test fun failedUndoAndDismissalReofferTheSameAttemptForRetry() =
+        runTest(dispatcher) {
+            val model = model()
+            runCurrent()
+            val slot = model.state.value.identity!!
+            model.onIntent(TrainingIntent.Submit(slot, Answer.KNOWN))
+            runCurrent()
+            repository.undoFailure = IOException("undo write failed")
+            model.onIntent(TrainingIntent.DismissUndo(slot))
+            runCurrent()
+            assertEquals(slot, model.state.value.undo)
+            assertEquals(1L, model.state.value.undoPromptRevision)
+            assertTrue(model.state.value.writeFailed)
+            model.onIntent(TrainingIntent.Undo(slot))
+            runCurrent()
+            assertEquals(slot, model.state.value.undo)
+            assertEquals(2L, model.state.value.undoPromptRevision)
+            repository.undoFailure = null
+            model.onIntent(TrainingIntent.DismissUndo(slot))
+            runCurrent()
+            assertEquals(null, model.state.value.undo)
+            assertFalse(model.state.value.writeFailed)
+        }
+
     private class TrainingFake : TrainingRepository {
         val session = MutableStateFlow<TrainingSession?>(session())
         val progress = MutableStateFlow(StudyProgress(0, 1000, listOf(StudyDay(DATE, 20, 0))))
         var failure: Exception? = null
         var gate: CompletableDeferred<Unit>? = null
+        var readGate: CompletableDeferred<Unit>? = null
+        var undoFailure: Exception? = null
+        var undos = 0
+        var dismissals = 0
         var writes = 0
         var starts = 0
 
-        override fun observeSession(sessionId: String) = session
+        override fun observeSession(sessionId: String) =
+            flow {
+                readGate?.await()
+                emitAll(session)
+            }
 
         override fun observeProgress(deckId: String) = progress
 
@@ -289,6 +411,8 @@ class TrainingTest {
         }
 
         override suspend fun undoExclusion(slot: SlotIdentity): Boolean {
+            undos++
+            undoFailure?.let { throw it }
             val current = session.value!!
             if (current.slots[slot.index].attempt != slot.attempt) return false
             session.value =
@@ -314,6 +438,8 @@ class TrainingTest {
         }
 
         override suspend fun dismissUndo(slot: SlotIdentity): Boolean {
+            dismissals++
+            undoFailure?.let { throw it }
             val current = session.value!!
             session.value =
                 current.copy(

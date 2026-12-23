@@ -26,6 +26,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -62,7 +65,7 @@ fun TrainingRoute(
     val exit = { model.onIntent(TrainingIntent.Exit) }
     BackHandler(onBack = exit)
     val snackbar = remember { SnackbarHostState() }
-    UndoSnackbar(state.undo, snackbar, model::onIntent)
+    UndoSnackbar(state.undo, state.undoPromptRevision, snackbar, model::onIntent)
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbar) },
@@ -91,7 +94,6 @@ fun TrainingRoute(
                         state,
                         model::onIntent,
                         model::claimAutoplay,
-                        snackbar,
                         exit,
                     )
             }
@@ -105,7 +107,6 @@ fun TrainingSpeechContent(
     state: TrainingState,
     intent: (TrainingIntent) -> Unit,
     claimAutoplay: (SlotIdentity) -> Boolean,
-    snackbar: SnackbarHostState,
     exit: () -> Unit,
     speechFactory: SpeechFactory = AndroidSpeechFactory,
 ) {
@@ -134,6 +135,7 @@ fun TrainingSpeechContent(
         }
     }
     val identity = state.identity
+    LaunchedEffect(identity) { unavailable = false }
     LaunchedEffect(identity, initialized, phase, state.autoPronunciation) {
         speech?.stop()
         if (pendingManual != identity) pendingManual = null
@@ -146,12 +148,11 @@ fun TrainingSpeechContent(
             pendingManual = null
         }
     }
-    val message = stringResource(R.string.speech_unavailable)
-    LaunchedEffect(unavailable) {
-        if (unavailable) {
-            snackbar.showSnackbar(message)
-            unavailable = false
-        }
+    if (unavailable) {
+        Text(
+            stringResource(R.string.speech_unavailable),
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
     }
     TrainingScreen(state, intent, speak = {
         if (initialized && phase.isAtLeast(Lifecycle.State.RESUMED)) {
@@ -168,12 +169,13 @@ private val AndroidSpeechFactory = SpeechFactory(::TrainingSpeech)
 @Composable
 private fun UndoSnackbar(
     slot: SlotIdentity?,
+    revision: Long,
     snackbar: SnackbarHostState,
     intent: (TrainingIntent) -> Unit,
 ) {
     val known = stringResource(R.string.marked_known)
     val undoLabel = stringResource(R.string.undo)
-    LaunchedEffect(slot) {
+    LaunchedEffect(slot, revision) {
         val undo = slot ?: return@LaunchedEffect
         // Cancellation on a Training -> Results replacement leaves the durable Undo window open.
         val result = snackbar.showSnackbar(known, undoLabel, withDismissAction = true)

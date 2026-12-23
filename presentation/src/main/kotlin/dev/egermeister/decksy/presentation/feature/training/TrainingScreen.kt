@@ -86,7 +86,7 @@ fun TrainingScreen(
             val card = session.slots[slot.index].content
             Flashcard(card, state.back && slot == identity, !state.busy, {
                 intent(TrainingIntent.Flip(slot))
-            }, speak)
+            }, speak, speakEnabled = slot == identity)
         }
         if (state.back) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -119,6 +119,7 @@ private fun Flashcard(
     enabled: Boolean,
     flip: () -> Unit,
     speak: () -> Unit,
+    speakEnabled: Boolean,
 ) {
     val angle by animateFloatAsState(if (back) FLIP_DEGREES else 0f, tween(FLIP_MILLIS), label = "Card flip")
     Box(Modifier.fillMaxWidth().padding(8.dp)) {
@@ -154,6 +155,7 @@ private fun Flashcard(
                 )
                 IconButton(
                     onClick = speak,
+                    enabled = speakEnabled,
                     modifier = Modifier.size(56.dp).background(MaterialTheme.colorScheme.primary, CircleShape),
                 ) {
                     Icon(

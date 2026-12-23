@@ -14,6 +14,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
 sealed interface TrainingIntent {
@@ -55,6 +57,8 @@ class TrainingViewModel
         ) {
         private var observation: Job? = null
         private var sessionId: String? = null
+        private val mutationLock = Mutex()
+        private var pendingMutations = 0
 
         override fun onIntent(intent: TrainingIntent) {
             when (intent) {
@@ -66,11 +70,8 @@ class TrainingViewModel
                     }
                 }
                 is TrainingIntent.Submit -> submit(intent)
-                is TrainingIntent.Undo ->
-                    mutate {
-                        if (mutableState.value.undo == intent.slot) training.undoExclusion(intent.slot)
-                    }
-                is TrainingIntent.DismissUndo -> mutate { training.dismissUndo(intent.slot) }
+                is TrainingIntent.Undo -> changeUndo(intent.slot, restore = true)
+                is TrainingIntent.DismissUndo -> changeUndo(intent.slot, restore = false)
                 TrainingIntent.Exit ->
                     mutate {
                         mutableState.value.undo?.let { training.dismissUndo(it) }
@@ -104,6 +105,22 @@ class TrainingViewModel
                 saved["next_session"] = next?.id
                 saved["go_home"] = next == null
                 mutableState.value = mutableState.value.copy(nextSessionId = next?.id, goHome = next == null)
+            }
+        }
+
+        private fun changeUndo(
+            slot: SlotIdentity,
+            restore: Boolean,
+        ) {
+            mutate(queued = true, onFailure = {
+                val state = mutableState.value
+                if (state.undo == slot) {
+                    mutableState.value = state.copy(undoPromptRevision = state.undoPromptRevision + 1)
+                }
+            }) {
+                if (mutableState.value.undo == slot) {
+                    if (restore) training.undoExclusion(slot) else training.dismissUndo(slot)
+                }
             }
         }
 
@@ -149,31 +166,46 @@ class TrainingViewModel
 
         // Hold the gate until the committed cursor has been read, even if Flow delivery is delayed.
         @Suppress("TooGenericExceptionCaught")
-        private fun mutate(block: suspend () -> Unit) {
-            if (mutableState.value.busy || mutableState.value.goHome) return
+        private fun mutate(
+            queued: Boolean = false,
+            onFailure: () -> Unit = {},
+            block: suspend () -> Unit,
+        ) {
+            if (mutableState.value.goHome || (mutableState.value.busy && !queued)) return
+            pendingMutations++
             mutableState.value = mutableState.value.copy(busy = true, writeFailed = false)
             viewModelScope.launch {
                 try {
-                    block()
-                    sessionId?.let { id ->
-                        val session = training.observeSession(id).first()
-                        val state = mutableState.value
-                        val changed =
-                            state.identity !=
-                                session?.let {
-                                    it.slots.getOrNull(it.nextSlot)?.let { slot ->
-                                        SlotIdentity(it.id, it.nextSlot, slot.card.cardId, slot.attempt)
+                    mutationLock.withLock {
+                        if (mutableState.value.goHome) return@withLock
+                        mutableState.value = mutableState.value.copy(writeFailed = false)
+                        block()
+                        sessionId?.let { id ->
+                            val session = training.observeSession(id).first()
+                            val state = mutableState.value
+                            val changed =
+                                state.identity !=
+                                    session?.let {
+                                        it.slots.getOrNull(it.nextSlot)?.let { slot ->
+                                            SlotIdentity(it.id, it.nextSlot, slot.card.cardId, slot.attempt)
+                                        }
                                     }
-                                }
-                        mutableState.value = state.copy(session = session, back = if (changed) false else state.back)
+                            mutableState.value =
+                                state.copy(
+                                    session = session,
+                                    back = if (changed) false else state.back,
+                                )
+                        }
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
                     Log.w("DecksyTraining", "Could not save session action", error)
                     mutableState.value = mutableState.value.copy(writeFailed = true)
+                    onFailure()
                 } finally {
-                    mutableState.value = mutableState.value.copy(busy = false)
+                    pendingMutations--
+                    mutableState.value = mutableState.value.copy(busy = pendingMutations > 0)
                 }
             }
         }

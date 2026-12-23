@@ -11,6 +11,7 @@ data class TrainingState(
     val failed: Boolean = false,
     val busy: Boolean = false,
     val writeFailed: Boolean = false,
+    val undoPromptRevision: Long = 0,
     val session: TrainingSession? = null,
     val back: Boolean = false,
     val autoPronunciation: Boolean = false,
