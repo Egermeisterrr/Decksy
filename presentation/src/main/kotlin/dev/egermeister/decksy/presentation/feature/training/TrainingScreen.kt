@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -32,7 +34,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -57,6 +62,7 @@ fun TrainingScreen(
     intent: (TrainingIntent) -> Unit,
     speak: () -> Unit,
     exit: () -> Unit,
+    speechUnavailable: Boolean = false,
 ) {
     val session = state.session ?: return
     val identity = state.identity ?: return
@@ -86,7 +92,9 @@ fun TrainingScreen(
             val card = session.slots[slot.index].content
             Flashcard(card, state.back && slot == identity, !state.busy, {
                 intent(TrainingIntent.Flip(slot))
-            }, speak, speakEnabled = slot == identity)
+            }) {
+                CardSpeaker(speak, enabled = slot == identity, unavailable = speechUnavailable && slot == identity)
+            }
         }
         if (state.back) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -118,8 +126,7 @@ private fun Flashcard(
     back: Boolean,
     enabled: Boolean,
     flip: () -> Unit,
-    speak: () -> Unit,
-    speakEnabled: Boolean,
+    speaker: @Composable () -> Unit,
 ) {
     val angle by animateFloatAsState(if (back) FLIP_DEGREES else 0f, tween(FLIP_MILLIS), label = "Card flip")
     Box(Modifier.fillMaxWidth().padding(8.dp)) {
@@ -153,17 +160,7 @@ private fun Flashcard(
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
                 )
-                IconButton(
-                    onClick = speak,
-                    enabled = speakEnabled,
-                    modifier = Modifier.size(56.dp).background(MaterialTheme.colorScheme.primary, CircleShape),
-                ) {
-                    Icon(
-                        painterResource(R.drawable.ic_speaker),
-                        stringResource(R.string.replay_term),
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                    )
-                }
+                speaker()
                 if (back) {
                     Text(
                         card.translation,
@@ -177,6 +174,40 @@ private fun Flashcard(
                     Text(stringResource(R.string.tap_to_flip), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CardSpeaker(
+    speak: () -> Unit,
+    enabled: Boolean,
+    unavailable: Boolean,
+) {
+    val message = remember { BringIntoViewRequester() }
+    IconButton(
+        onClick = speak,
+        enabled = enabled,
+        modifier = Modifier.size(56.dp).background(MaterialTheme.colorScheme.primary, CircleShape),
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_speaker),
+            stringResource(R.string.replay_term),
+            tint = MaterialTheme.colorScheme.onPrimary,
+        )
+    }
+    if (unavailable) {
+        Text(
+            stringResource(R.string.speech_unavailable),
+            Modifier.bringIntoViewRequester(message).semantics { liveRegion = LiveRegionMode.Polite },
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+    LaunchedEffect(unavailable) {
+        if (unavailable) {
+            // Wait for the newly inserted message to have layout coordinates before scrolling it into view.
+            withFrameNanos { }
+            message.bringIntoView()
         }
     }
 }

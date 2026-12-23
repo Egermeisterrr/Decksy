@@ -292,6 +292,18 @@ class TrainingTest {
             assertEquals(null, model.state.value.undo)
             assertEquals(current, model.state.value.identity)
             assertFalse(model.state.value.busy)
+            assertTrue(model.state.value.writeFailed)
+            assertTrue(model.state.value.ratingWriteFailed)
+            assertFalse(model.state.value.actionWriteFailed)
+            repository.failure = null
+            model.onIntent(TrainingIntent.Submit(current, Answer.GOT_IT))
+            runCurrent()
+            assertFalse(model.state.value.writeFailed)
+            assertEquals(
+                2,
+                model.state.value.session!!
+                    .nextSlot,
+            )
         }
 
     @Test fun queuedUndoAndDismissalCannotReverseALaterAcceptedAnswer() =

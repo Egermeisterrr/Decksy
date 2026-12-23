@@ -94,7 +94,7 @@ class TrainingViewModel
         private fun submit(intent: TrainingIntent.Submit) {
             val state = mutableState.value
             if (state.identity != intent.slot || (intent.answer != Answer.KNOWN && !state.back)) return
-            mutate { training.submit(intent.slot, intent.answer) }
+            mutate(rating = true) { training.submit(intent.slot, intent.answer) }
         }
 
         private fun continueSession() {
@@ -168,17 +168,23 @@ class TrainingViewModel
         @Suppress("TooGenericExceptionCaught")
         private fun mutate(
             queued: Boolean = false,
+            rating: Boolean = false,
             onFailure: () -> Unit = {},
             block: suspend () -> Unit,
         ) {
             if (mutableState.value.goHome || (mutableState.value.busy && !queued)) return
             pendingMutations++
-            mutableState.value = mutableState.value.copy(busy = true, writeFailed = false)
+            mutableState.value = mutableState.value.copy(busy = true, actionWriteFailed = false)
             viewModelScope.launch {
                 try {
                     mutationLock.withLock {
                         if (mutableState.value.goHome) return@withLock
-                        mutableState.value = mutableState.value.copy(writeFailed = false)
+                        val before = mutableState.value
+                        mutableState.value =
+                            before.copy(
+                                actionWriteFailed = false,
+                                ratingWriteFailed = if (rating) false else before.ratingWriteFailed,
+                            )
                         block()
                         sessionId?.let { id ->
                             val session = training.observeSession(id).first()
@@ -201,7 +207,13 @@ class TrainingViewModel
                     throw cancelled
                 } catch (error: Exception) {
                     Log.w("DecksyTraining", "Could not save session action", error)
-                    mutableState.value = mutableState.value.copy(writeFailed = true)
+                    val state = mutableState.value
+                    mutableState.value =
+                        if (rating) {
+                            state.copy(ratingWriteFailed = true)
+                        } else {
+                            state.copy(actionWriteFailed = true)
+                        }
                     onFailure()
                 } finally {
                     pendingMutations--

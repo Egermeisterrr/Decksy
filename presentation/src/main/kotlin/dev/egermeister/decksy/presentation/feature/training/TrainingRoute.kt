@@ -26,9 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -148,12 +145,6 @@ fun TrainingSpeechContent(
             pendingManual = null
         }
     }
-    if (unavailable) {
-        Text(
-            stringResource(R.string.speech_unavailable),
-            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        )
-    }
     TrainingScreen(state, intent, speak = {
         if (initialized && phase.isAtLeast(Lifecycle.State.RESUMED)) {
             identity?.let(claimAutoplay)
@@ -161,7 +152,7 @@ fun TrainingSpeechContent(
         } else {
             pendingManual = identity
         }
-    }, exit = exit)
+    }, exit = exit, speechUnavailable = unavailable)
 }
 
 private val AndroidSpeechFactory = SpeechFactory(::TrainingSpeech)

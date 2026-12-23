@@ -1,16 +1,26 @@
 package dev.egermeister.decksy
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.egermeister.decksy.domain.Answer
 import dev.egermeister.decksy.domain.DeckCard
@@ -186,6 +196,54 @@ class TrainingSpeechTest {
             autoPronunciation = true,
             session = TrainingSession("speech", "deck", slots, 0),
         )
+    }
+
+    @Test fun unavailableMessageFollowsTheSpeakerAfterScrollingWithLargeText() {
+        val initial = sample()
+        val session = initial.session!!
+        val longCard =
+            session.slots.first().content.copy(
+                term = "take something important into account before making a decision",
+            )
+        val state =
+            initial.copy(
+                session =
+                    session.copy(
+                        slots =
+                            session.slots.mapIndexed { index, slot ->
+                                if (index == 0) slot.copy(content = longCard) else slot
+                            },
+                    ),
+            )
+        val player = FakeSpeech()
+        var ready: (() -> Unit)? = null
+        val factory =
+            SpeechFactory { _, initialized, unavailable ->
+                ready = initialized
+                player.unavailable = unavailable
+                player
+            }
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1.6f)) {
+                DecksyTheme {
+                    Box(Modifier.height(320.dp)) {
+                        ScreenColumn { TrainingSpeechContent(state, {}, { false }, {}, factory) }
+                    }
+                }
+            }
+        }
+        compose.runOnIdle { ready!!.invoke() }
+        compose.onNodeWithText("I already know this word").performScrollTo()
+        compose.onNodeWithContentDescription("Pronounce English term").performScrollTo().performClick()
+        compose
+            .onNodeWithText(
+                "Offline English speech is unavailable. You can keep learning and " +
+                    "install an English voice in system settings.",
+                useUnmergedTree = true,
+            ).assertIsDisplayed()
+        val scroll = compose.onNode(hasScrollAction()).fetchSemanticsNode()
+        assertTrue(scroll.config[SemanticsProperties.VerticalScrollAxisRange].value() > 0f)
     }
 
     private class FakeSpeech : SpeechPlayer {

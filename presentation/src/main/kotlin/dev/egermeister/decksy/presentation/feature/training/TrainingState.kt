@@ -10,7 +10,8 @@ data class TrainingState(
     val loading: Boolean = true,
     val failed: Boolean = false,
     val busy: Boolean = false,
-    val writeFailed: Boolean = false,
+    val actionWriteFailed: Boolean = false,
+    val ratingWriteFailed: Boolean = false,
     val undoPromptRevision: Long = 0,
     val session: TrainingSession? = null,
     val back: Boolean = false,
@@ -19,6 +20,7 @@ data class TrainingState(
     val nextSessionId: String? = null,
     val goHome: Boolean = false,
 ) {
+    val writeFailed get() = actionWriteFailed || ratingWriteFailed
     val current get() = session?.let { it.slots.getOrNull(it.nextSlot) }
     val identity get() =
         session?.let { session ->
