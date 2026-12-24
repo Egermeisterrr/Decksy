@@ -2,6 +2,8 @@
 
 Use JDK 25 to launch the Gradle 9.6.0 wrapper. CI uses Eclipse Temurin 25. Set `JAVA_HOME` to an installed JDK 25 locally. The Android and JVM modules target JVM bytecode level 11. Install Android SDK Platform 37.0 and Build Tools 36.0.0. Set `ANDROID_HOME` or use the Android Studio-generated `local.properties`.
 
+Open the repository root as a Gradle project in Android Studio. Gradle and `.editorconfig` hold the shared build and formatting settings. The `.idea` directory stays local so Gradle sync, SDK selection and device selection do not create Git changes. Put deliberately shared IDE run configurations in `.run` and review them for machine-specific paths before committing.
+
 ```sh
 sdkmanager --install 'platforms;android-37.0' 'build-tools;36.0.0'
 ./gradlew clean
