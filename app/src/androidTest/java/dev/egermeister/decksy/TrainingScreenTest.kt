@@ -9,6 +9,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.FontScale
+import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -23,8 +26,10 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.then
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -65,16 +70,24 @@ class TrainingScreenTest {
         var done = 0
         var more = 0
         compose.setContent {
-            DecksyTheme(dark.value) {
-                ScreenColumn {
-                    val summary = results.value
-                    if (summary == null) {
-                        TrainingScreen(state.value, { intent ->
-                            intents.add(intent)
-                            if (intent is TrainingIntent.Flip) state.value = state.value.copy(back = !state.value.back)
-                        }, { speech++ }, {})
-                    } else {
-                        ResultsScreen(summary, false, { done++ }, { more++ })
+            // This case verifies the normal row, independently of the emulator's width/font settings.
+            DeviceConfigurationOverride(
+                DeviceConfigurationOverride.ForcedSize(DpSize(400.dp, 800.dp)) then
+                    DeviceConfigurationOverride.FontScale(1f),
+            ) {
+                DecksyTheme(dark.value) {
+                    ScreenColumn {
+                        val summary = results.value
+                        if (summary == null) {
+                            TrainingScreen(state.value, { intent ->
+                                intents.add(intent)
+                                if (intent is TrainingIntent.Flip) {
+                                    state.value = state.value.copy(back = !state.value.back)
+                                }
+                            }, { speech++ }, {})
+                        } else {
+                            ResultsScreen(summary, false, { done++ }, { more++ })
+                        }
                     }
                 }
             }
