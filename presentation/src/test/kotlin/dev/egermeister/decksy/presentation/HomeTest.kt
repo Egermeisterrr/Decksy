@@ -1,20 +1,26 @@
 package dev.egermeister.decksy.presentation
 
 import androidx.lifecycle.ViewModelStore
-import dev.egermeister.decksy.domain.Answer
-import dev.egermeister.decksy.domain.AppTheme
-import dev.egermeister.decksy.domain.CurrentZone
-import dev.egermeister.decksy.domain.PlannedCard
-import dev.egermeister.decksy.domain.SettingsRepository
-import dev.egermeister.decksy.domain.SlotIdentity
-import dev.egermeister.decksy.domain.StudyDay
-import dev.egermeister.decksy.domain.StudyProgress
-import dev.egermeister.decksy.domain.StudySettings
-import dev.egermeister.decksy.domain.TrainingRepository
-import dev.egermeister.decksy.domain.TrainingSession
+import dev.egermeister.decksy.domain.model.settings.AppTheme
+import dev.egermeister.decksy.domain.model.settings.StudySettings
+import dev.egermeister.decksy.domain.model.training.Answer
+import dev.egermeister.decksy.domain.model.training.PlannedCard
+import dev.egermeister.decksy.domain.model.training.SlotIdentity
+import dev.egermeister.decksy.domain.model.training.StudyDay
+import dev.egermeister.decksy.domain.model.training.StudyProgress
+import dev.egermeister.decksy.domain.model.training.TrainingSession
+import dev.egermeister.decksy.domain.repository.SettingsRepository
+import dev.egermeister.decksy.domain.repository.TrainingRepository
+import dev.egermeister.decksy.domain.time.CurrentZone
 import dev.egermeister.decksy.presentation.feature.home.HomeIntent
 import dev.egermeister.decksy.presentation.feature.home.HomeViewModel
 import dev.egermeister.decksy.presentation.feature.home.homeSnapshot
+import java.io.IOException
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -34,12 +40,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.io.IOException
-import java.time.Clock
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class HomeTest {
@@ -92,131 +92,125 @@ class HomeTest {
         assertEquals(99, nearly.percent)
     }
 
-    @Test fun midnightZoneChangeAndReturnRefreshWithoutDatabaseEmission() =
-        runTest(dispatcher) {
-            clock.now = Instant.parse("2030-01-05T23:59:59Z")
-            training.progress.value = StudyProgress(10, 1000, listOf(StudyDay(today, 10, 13)))
-            val model = model()
-            runCurrent()
-            assertTrue(model.state.value.goalReached)
-            clock.now = clock.now.plusSeconds(2)
-            advanceTimeBy(1_001)
-            runCurrent()
-            assertEquals(0, model.state.value.count)
-            assertEquals(20, model.state.value.goal)
-            assertEquals(1, model.state.value.streak)
-            assertFalse(model.state.value.goalReached)
-            zone = ZoneId.of("America/Los_Angeles")
-            model.onIntent(HomeIntent.Refresh)
-            runCurrent()
-            assertEquals(13, model.state.value.count)
-            zone = ZoneId.of("UTC")
-            advanceTimeBy(60_001)
-            runCurrent()
-            assertEquals(0, model.state.value.count)
-            store.clear()
-            runCurrent()
-        }
+    @Test fun midnightZoneChangeAndReturnRefreshWithoutDatabaseEmission() = runTest(dispatcher) {
+        clock.now = Instant.parse("2030-01-05T23:59:59Z")
+        training.progress.value = StudyProgress(10, 1000, listOf(StudyDay(today, 10, 13)))
+        val model = model()
+        runCurrent()
+        assertTrue(model.state.value.goalReached)
+        clock.now = clock.now.plusSeconds(2)
+        advanceTimeBy(1_001)
+        runCurrent()
+        assertEquals(0, model.state.value.count)
+        assertEquals(20, model.state.value.goal)
+        assertEquals(1, model.state.value.streak)
+        assertFalse(model.state.value.goalReached)
+        zone = ZoneId.of("America/Los_Angeles")
+        model.onIntent(HomeIntent.Refresh)
+        runCurrent()
+        assertEquals(13, model.state.value.count)
+        zone = ZoneId.of("UTC")
+        advanceTimeBy(60_001)
+        runCurrent()
+        assertEquals(0, model.state.value.count)
+        store.clear()
+        runCurrent()
+    }
 
-    @Test fun goalFreezesAfterFirstCreditAndChangesApplyBeforeCredit() =
-        runTest(dispatcher) {
-            val model = model()
-            runCurrent()
-            settings.settings.value = StudySettings(dailyGoal = 50)
-            runCurrent()
-            assertEquals(50, model.state.value.goal)
-            training.progress.value = StudyProgress(1, 1000, listOf(StudyDay(today, 50, 1)))
-            settings.settings.value = StudySettings(dailyGoal = 10)
-            runCurrent()
-            assertEquals(50, model.state.value.goal)
-            store.clear()
-            runCurrent()
-        }
+    @Test fun goalFreezesAfterFirstCreditAndChangesApplyBeforeCredit() = runTest(dispatcher) {
+        val model = model()
+        runCurrent()
+        settings.settings.value = StudySettings(dailyGoal = 50)
+        runCurrent()
+        assertEquals(50, model.state.value.goal)
+        training.progress.value = StudyProgress(1, 1000, listOf(StudyDay(today, 50, 1)))
+        settings.settings.value = StudySettings(dailyGoal = 10)
+        runCurrent()
+        assertEquals(50, model.state.value.goal)
+        store.clear()
+        runCurrent()
+    }
 
-    @Test fun allSeenStillPlayableAndExcludedDeckHasNoPlan() =
-        runTest(dispatcher) {
-            training.plan = (0..9).map { PlannedCard("$it", false) }
-            training.progress.value = StudyProgress(1000, 1000, emptyList())
-            val model = model()
-            runCurrent()
-            assertEquals(100, model.state.value.percent)
-            assertEquals(10, model.state.value.reviews)
-            assertEquals(0, model.state.value.newCards)
-            training.plan = emptyList()
-            model.onIntent(HomeIntent.Refresh)
-            runCurrent()
-            assertTrue(
-                model.state.value.plan
-                    .isEmpty(),
-            )
-            model.onIntent(HomeIntent.Start)
-            runCurrent()
-            assertEquals(0, training.starts)
-            store.clear()
-            runCurrent()
-        }
+    @Test fun allSeenStillPlayableAndExcludedDeckHasNoPlan() = runTest(dispatcher) {
+        training.plan = (0..9).map { PlannedCard("$it", false) }
+        training.progress.value = StudyProgress(1000, 1000, emptyList())
+        val model = model()
+        runCurrent()
+        assertEquals(100, model.state.value.percent)
+        assertEquals(10, model.state.value.reviews)
+        assertEquals(0, model.state.value.newCards)
+        training.plan = emptyList()
+        model.onIntent(HomeIntent.Refresh)
+        runCurrent()
+        assertTrue(
+            model.state.value.plan
+                .isEmpty(),
+        )
+        model.onIntent(HomeIntent.Start)
+        runCurrent()
+        assertEquals(0, training.starts)
+        store.clear()
+        runCurrent()
+    }
 
-    @Test fun persistedPlanResumesWithOriginalCountAndDuplicateStartsAreIgnored() =
-        runTest(dispatcher) {
-            val expected = training.plan.toList()
-            val model = model()
-            runCurrent()
-            assertEquals(expected, model.state.value.plan)
-            assertEquals(3, model.state.value.newCards)
-            assertEquals(7, model.state.value.reviews)
-            training.gate = CompletableDeferred()
-            val effects = mutableListOf<String>()
-            val collector = backgroundScope.launch { model.effects.collect { effects.add(it.sessionId) } }
-            model.onIntent(HomeIntent.Start)
-            model.onIntent(HomeIntent.Start)
-            runCurrent()
-            assertEquals(1, training.starts)
-            training.gate!!.complete(Unit)
-            runCurrent()
-            assertEquals(listOf("persisted-session"), effects)
-            store.clear()
-            val recreated = model()
-            runCurrent()
-            assertEquals(10, recreated.state.value.plan.size)
-            assertEquals(expected, recreated.state.value.plan)
-            collector.cancel()
-            store.clear()
-            runCurrent()
-        }
+    @Test fun persistedPlanResumesWithOriginalCountAndDuplicateStartsAreIgnored() = runTest(dispatcher) {
+        val expected = training.plan.toList()
+        val model = model()
+        runCurrent()
+        assertEquals(expected, model.state.value.plan)
+        assertEquals(3, model.state.value.newCards)
+        assertEquals(7, model.state.value.reviews)
+        training.gate = CompletableDeferred()
+        val effects = mutableListOf<String>()
+        val collector = backgroundScope.launch { model.effects.collect { effects.add(it.sessionId) } }
+        model.onIntent(HomeIntent.Start)
+        model.onIntent(HomeIntent.Start)
+        runCurrent()
+        assertEquals(1, training.starts)
+        training.gate!!.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("persisted-session"), effects)
+        store.clear()
+        val recreated = model()
+        runCurrent()
+        assertEquals(10, recreated.state.value.plan.size)
+        assertEquals(expected, recreated.state.value.plan)
+        collector.cancel()
+        store.clear()
+        runCurrent()
+    }
 
-    @Test fun errorsAreRetryableAndCancellationIsNotAUserError() =
-        runTest(dispatcher) {
-            training.failure = IOException("Unavailable")
-            val model = model()
-            runCurrent()
-            assertTrue(model.state.value.failed)
-            training.failure = null
-            model.onIntent(HomeIntent.Refresh)
-            runCurrent()
-            assertFalse(model.state.value.failed)
-            training.failure = IOException("Write failed")
-            model.onIntent(HomeIntent.Start)
-            runCurrent()
-            assertTrue(model.state.value.startFailed)
-            assertEquals(10, model.state.value.plan.size)
-            training.failure = CancellationException("Cancelled")
-            model.onIntent(HomeIntent.Start)
-            runCurrent()
-            assertFalse(model.state.value.startFailed)
-            assertFalse(model.state.value.starting)
-            training.failure = null
-            model.onIntent(HomeIntent.Start)
-            runCurrent()
-            assertEquals("persisted-session", model.effects.first().sessionId)
-            store.clear()
-            runCurrent()
-        }
+    @Test fun errorsAreRetryableAndCancellationIsNotAUserError() = runTest(dispatcher) {
+        training.failure = IOException("Unavailable")
+        val model = model()
+        runCurrent()
+        assertTrue(model.state.value.failed)
+        training.failure = null
+        model.onIntent(HomeIntent.Refresh)
+        runCurrent()
+        assertFalse(model.state.value.failed)
+        training.failure = IOException("Write failed")
+        model.onIntent(HomeIntent.Start)
+        runCurrent()
+        assertTrue(model.state.value.startFailed)
+        assertEquals(10, model.state.value.plan.size)
+        training.failure = CancellationException("Cancelled")
+        model.onIntent(HomeIntent.Start)
+        runCurrent()
+        assertFalse(model.state.value.startFailed)
+        assertFalse(model.state.value.starting)
+        training.failure = null
+        model.onIntent(HomeIntent.Start)
+        runCurrent()
+        assertEquals("persisted-session", model.effects.first().sessionId)
+        store.clear()
+        runCurrent()
+    }
 
-    private fun model(): HomeViewModel =
-        HomeViewModel(training, settings, clock, CurrentZone { zone }).also {
-            store.put("home", it)
-            it.onIntent(HomeIntent.Refresh)
-        }
+    private fun model(): HomeViewModel = HomeViewModel(training, settings, clock, CurrentZone { zone }).also {
+        store.put("home", it)
+        it.onIntent(HomeIntent.Refresh)
+    }
 
     private class MutableClock(
         var now: Instant,
@@ -251,10 +245,7 @@ class HomeTest {
 
         override fun observeSession(sessionId: String) = flowOf<TrainingSession?>(null)
 
-        override suspend fun submit(
-            slot: SlotIdentity,
-            answer: Answer,
-        ) = false
+        override suspend fun submit(slot: SlotIdentity, answer: Answer) = false
 
         override suspend fun undoExclusion(slot: SlotIdentity) = false
 
@@ -274,10 +265,7 @@ class HomeTest {
 
         override suspend fun setTheme(theme: AppTheme) = Unit
 
-        override suspend fun completeOnboarding(
-            dailyGoal: Int,
-            reminderEnabled: Boolean,
-            reminderTime: LocalTime,
-        ) = Unit
+        override suspend fun completeOnboarding(dailyGoal: Int, reminderEnabled: Boolean, reminderTime: LocalTime) =
+            Unit
     }
 }

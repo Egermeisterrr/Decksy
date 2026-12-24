@@ -1,13 +1,11 @@
-@file:Suppress("FunctionNaming", "ktlint:standard:function-naming") // Compose naming convention.
-
 package dev.egermeister.decksy.presentation.feature.home
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
-import dev.egermeister.decksy.domain.PlannedCard
-import dev.egermeister.decksy.domain.StudyDay
-import dev.egermeister.decksy.domain.StudyProgress
-import dev.egermeister.decksy.presentation.theme.DecksyTheme
+import dev.egermeister.decksy.domain.model.training.PlannedCard
+import dev.egermeister.decksy.domain.model.training.StudyDay
+import dev.egermeister.decksy.domain.model.training.StudyProgress
+import dev.egermeister.decksy.presentation.designsystem.theme.DecksyTheme
 import java.time.LocalDate
 
 @Preview(showBackground = true)
@@ -38,10 +36,7 @@ private fun HomeError() {
 }
 
 @Composable
-private fun HomePreview(
-    dark: Boolean,
-    count: Int,
-) {
+private fun HomePreview(dark: Boolean, count: Int) {
     val date = LocalDate.of(2030, 1, 5)
     val days = (1L..5L).map { StudyDay(date.minusDays(it), 20, 20) } + StudyDay(date, 20, count)
     val state =

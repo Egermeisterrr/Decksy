@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 
-abstract class BaseViewModel<S, I, E>(
+internal abstract class BaseViewModel<S, I, E>(
     initial: S,
 ) : ViewModel() {
     protected val mutableState = MutableStateFlow(initial)

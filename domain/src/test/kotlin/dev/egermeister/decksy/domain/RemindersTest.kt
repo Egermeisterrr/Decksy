@@ -1,12 +1,17 @@
 package dev.egermeister.decksy.domain
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Test
+import dev.egermeister.decksy.domain.model.settings.StudySettings
+import dev.egermeister.decksy.domain.model.training.StudyDay
+import dev.egermeister.decksy.domain.reminder.nextReminder
+import dev.egermeister.decksy.domain.reminder.reminderOccurrence
+import dev.egermeister.decksy.domain.reminder.reminderRemaining
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
 
 class RemindersTest {
     private val zone = ZoneId.of("UTC")

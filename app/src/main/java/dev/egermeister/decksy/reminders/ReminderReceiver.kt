@@ -4,40 +4,33 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeout
-import javax.inject.Inject
 
 @AndroidEntryPoint
 class ReminderReceiver : BroadcastReceiver() {
-    @Inject lateinit var scheduler: LocalReminderScheduler
+    @Inject internal lateinit var scheduler: LocalReminderScheduler
 
-    override fun onReceive(
-        context: Context,
-        intent: Intent,
-    ) {
+    override fun onReceive(context: Context, intent: Intent) {
         if (intent.action !in actions) return
         val result = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            try {
-                withTimeout(RECEIVER_TIMEOUT_MILLIS) {
-                    if (intent.action == LocalReminderScheduler.ACTION_DELIVER) {
-                        scheduler.receive(intent.getLongExtra(LocalReminderScheduler.OCCURRENCE, -1))
-                    } else {
-                        scheduler.reconcileSafely()
-                    }
+            runReminderWork(RECEIVER_TIMEOUT, scheduler::recover, result::finish) {
+                if (intent.action == LocalReminderScheduler.ACTION_DELIVER) {
+                    scheduler.receive(intent.getLongExtra(LocalReminderScheduler.OCCURRENCE, -1))
+                } else {
+                    scheduler.reconcile()
                 }
-            } finally {
-                result.finish()
             }
         }
     }
 
     private companion object {
-        const val RECEIVER_TIMEOUT_MILLIS = 9_000L
+        val RECEIVER_TIMEOUT = 9.seconds
         val actions =
             setOf(
                 LocalReminderScheduler.ACTION_DELIVER,

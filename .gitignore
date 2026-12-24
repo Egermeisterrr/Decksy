@@ -1,13 +1,8 @@
 *.iml
 .gradle
 /.kotlin/
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
+# Android Studio regenerates project metadata from Gradle.
+/.idea/
 .DS_Store
 build/
 __pycache__/

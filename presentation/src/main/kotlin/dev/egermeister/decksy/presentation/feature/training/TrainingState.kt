@@ -1,12 +1,10 @@
 package dev.egermeister.decksy.presentation.feature.training
 
-import dev.egermeister.decksy.domain.Answer
-import dev.egermeister.decksy.domain.SlotIdentity
-import dev.egermeister.decksy.domain.StudyProgress
-import dev.egermeister.decksy.domain.TrainingSession
-import dev.egermeister.decksy.domain.streak
+import dev.egermeister.decksy.domain.model.training.SessionResults
+import dev.egermeister.decksy.domain.model.training.SlotIdentity
+import dev.egermeister.decksy.domain.model.training.TrainingSession
 
-data class TrainingState(
+internal data class TrainingState(
     val loading: Boolean = true,
     val failed: Boolean = false,
     val busy: Boolean = false,
@@ -33,37 +31,4 @@ data class TrainingState(
                 SlotIdentity(session.id, index, it.card.cardId, it.attempt)
             }
         }
-}
-
-enum class GoalOutcome { BELOW, REACHED, EXTRA }
-
-data class SessionResults(
-    val outcome: GoalOutcome,
-    val count: Int,
-    val goal: Int,
-    val streak: Int,
-    val answers: Map<Answer, Int>,
-)
-
-// Each missing persisted prerequisite means results are not ready to render.
-@Suppress("ReturnCount")
-internal fun sessionResults(
-    session: TrainingSession,
-    progress: StudyProgress,
-): SessionResults? {
-    val date = session.slots.lastOrNull { it.answer != null }?.localDate ?: return null
-    val day = progress.days.firstOrNull { it.date == date } ?: return null
-    val goal = day.goal ?: return null
-    val creditedHere = session.slots.count { it.localDate == date && it.answer != null }
-    return SessionResults(
-        when {
-            day.count < goal -> GoalOutcome.BELOW
-            day.count - creditedHere >= goal -> GoalOutcome.EXTRA
-            else -> GoalOutcome.REACHED
-        },
-        day.count,
-        goal,
-        streak(progress.days, date),
-        Answer.entries.associateWith { answer -> session.slots.count { it.answer == answer } },
-    )
 }

@@ -1,11 +1,10 @@
-@file:Suppress("FunctionNaming", "ktlint:standard:function-naming") // Compose naming convention.
-
 package dev.egermeister.decksy.presentation.feature.settings
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
-import dev.egermeister.decksy.domain.StudySettings
-import dev.egermeister.decksy.presentation.theme.DecksyTheme
+import dev.egermeister.decksy.domain.model.settings.StudySettings
+import dev.egermeister.decksy.presentation.designsystem.theme.DecksyTheme
+import dev.egermeister.decksy.presentation.feature.onboarding.OnboardingScreen
 
 @Preview(name = "Onboarding light", showBackground = true)
 @Composable

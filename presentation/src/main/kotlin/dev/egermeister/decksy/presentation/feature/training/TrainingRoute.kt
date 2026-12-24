@@ -1,5 +1,3 @@
-@file:Suppress("FunctionNaming", "ktlint:standard:function-naming") // Compose naming convention.
-
 package dev.egermeister.decksy.presentation.feature.training
 
 import androidx.activity.compose.BackHandler
@@ -26,21 +24,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.egermeister.decksy.domain.SlotIdentity
+import dev.egermeister.decksy.domain.model.training.SlotIdentity
 import dev.egermeister.decksy.presentation.R
 import dev.egermeister.decksy.presentation.designsystem.PrimaryButton
+import dev.egermeister.decksy.presentation.designsystem.Spacing
 import dev.egermeister.decksy.presentation.tts.SpeechFactory
 import dev.egermeister.decksy.presentation.tts.SpeechPlayer
 import dev.egermeister.decksy.presentation.tts.TrainingSpeech
 
 @Composable
-fun TrainingRoute(
+internal fun TrainingRoute(
     sessionId: String,
     results: Boolean,
     home: () -> Unit,
@@ -52,11 +50,13 @@ fun TrainingRoute(
     val currentDestination by rememberUpdatedState(destination)
     LaunchedEffect(model, sessionId) { model.onIntent(TrainingIntent.Load(sessionId)) }
     LaunchedEffect(state.goHome, state.nextSessionId, state.session?.completed) {
+        val nextId = state.nextSessionId
+        val session = state.session
         when {
             state.goHome -> currentHome()
-            state.nextSessionId != null -> currentDestination(state.nextSessionId!!, false)
-            state.session != null && state.session!!.completed != results ->
-                currentDestination(sessionId, state.session!!.completed)
+            nextId != null -> currentDestination(nextId, false)
+            session != null && session.completed != results ->
+                currentDestination(sessionId, session.completed)
         }
     }
     val exit = { model.onIntent(TrainingIntent.Exit) }
@@ -72,8 +72,8 @@ fun TrainingRoute(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+                .padding(Spacing.Screen),
+            verticalArrangement = Arrangement.spacedBy(Spacing.Section),
         ) {
             when {
                 state.failed -> {
@@ -100,7 +100,7 @@ fun TrainingRoute(
 }
 
 @Composable
-fun TrainingSpeechContent(
+internal fun TrainingSpeechContent(
     state: TrainingState,
     intent: (TrainingIntent) -> Unit,
     claimAutoplay: (SlotIdentity) -> Boolean,
@@ -136,11 +136,12 @@ fun TrainingSpeechContent(
     LaunchedEffect(identity, initialized, phase, state.autoPronunciation) {
         speech?.stop()
         if (pendingManual != identity) pendingManual = null
-        val canSpeak = initialized && phase.isAtLeast(Lifecycle.State.RESUMED) && identity != null
-        if (canSpeak) {
+        val current = state.current
+        val resumed = initialized && phase.isAtLeast(Lifecycle.State.RESUMED)
+        if (resumed && identity != null && current != null) {
             val manual = pendingManual != null
-            val autoplay = claimAutoplay(identity!!)
-            if (manual || autoplay) speech?.speak(state.current!!.content.term, manual = manual)
+            val autoplay = claimAutoplay(identity)
+            if (manual || autoplay) speech?.speak(current.content.term, manual = manual)
             // Deliberately not an effect key: clearing this request must not stop its own utterance.
             pendingManual = null
         }
@@ -148,7 +149,7 @@ fun TrainingSpeechContent(
     TrainingScreen(state, intent, speak = {
         if (initialized && phase.isAtLeast(Lifecycle.State.RESUMED)) {
             identity?.let(claimAutoplay)
-            speech?.speak(state.current!!.content.term, manual = true)
+            state.current?.let { speech?.speak(it.content.term, manual = true) }
         } else {
             pendingManual = identity
         }

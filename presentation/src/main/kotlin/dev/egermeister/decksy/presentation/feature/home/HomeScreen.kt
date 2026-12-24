@@ -1,5 +1,3 @@
-@file:Suppress("FunctionNaming", "ktlint:standard:function-naming") // Compose naming convention.
-
 package dev.egermeister.decksy.presentation.feature.home
 
 import androidx.compose.foundation.Image
@@ -41,11 +39,7 @@ import dev.egermeister.decksy.presentation.designsystem.ScreenColumn
 private val CompletedFlame = Color(0xFFFF8800)
 
 @Composable
-fun HomeScreen(
-    state: HomeState,
-    onIntent: (HomeIntent) -> Unit,
-    settings: () -> Unit,
-) {
+internal fun HomeScreen(state: HomeState, onIntent: (HomeIntent) -> Unit, settings: () -> Unit) {
     ScreenColumn {
         HomeHeader(state, settings)
         Text(
@@ -79,7 +73,6 @@ fun HomeScreen(
                 PrimaryButton(
                     pluralStringResource(R.plurals.start_cards, state.plan.size, state.plan.size),
                     enabled = state.plan.isNotEmpty() && !state.starting,
-                    contentColor = Color.White,
                 ) { onIntent(HomeIntent.Start) }
             }
         }
@@ -87,7 +80,7 @@ fun HomeScreen(
 }
 
 @Composable
-fun DeckImportError(retry: () -> Unit) {
+internal fun DeckImportError(retry: () -> Unit) {
     ScreenColumn {
         Text(stringResource(R.string.bundled_deck_unavailable))
         PrimaryButton(stringResource(R.string.retry), onClick = retry)
@@ -95,10 +88,7 @@ fun DeckImportError(retry: () -> Unit) {
 }
 
 @Composable
-private fun HomeHeader(
-    state: HomeState,
-    settings: () -> Unit,
-) {
+private fun HomeHeader(state: HomeState, settings: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         val streakLabel = pluralStringResource(R.plurals.streak_days, state.streak, state.streak)
         val streakDescription =

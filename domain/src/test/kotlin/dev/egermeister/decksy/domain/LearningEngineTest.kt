@@ -1,13 +1,19 @@
 package dev.egermeister.decksy.domain
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import dev.egermeister.decksy.domain.learning.LearningEngine
+import dev.egermeister.decksy.domain.learning.streak
+import dev.egermeister.decksy.domain.model.training.Answer
+import dev.egermeister.decksy.domain.model.training.Candidate
+import dev.egermeister.decksy.domain.model.training.CardProgress
+import dev.egermeister.decksy.domain.model.training.StudyDay
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import kotlin.random.Random
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 class LearningEngineTest {
     private val now = Instant.parse("2026-01-01T09:00:00Z")
@@ -101,11 +107,7 @@ class LearningEngineTest {
         assertEquals(Duration.ofDays(1), Duration.between(now, LearningEngine.answer(null, Answer.GOT_IT, now).dueAt))
     }
 
-    private fun assertTransition(
-        rating: Answer,
-        level: Int,
-        early: Boolean,
-    ) {
+    private fun assertTransition(rating: Answer, level: Int, early: Boolean) {
         val previous =
             CardProgress(
                 now.minusSeconds(100),
@@ -134,10 +136,6 @@ class LearningEngineTest {
         assertEquals(rating, result.lastRating)
     }
 
-    private fun review(
-        id: String,
-        due: Instant,
-        rating: Answer = Answer.GOT_IT,
-        lastSeen: Instant = now,
-    ) = Candidate(id, 0, CardProgress(now, reviewLevel = 3, dueAt = due, lastSeenAt = lastSeen, lastRating = rating))
+    private fun review(id: String, due: Instant, rating: Answer = Answer.GOT_IT, lastSeen: Instant = now) =
+        Candidate(id, 0, CardProgress(now, reviewLevel = 3, dueAt = due, lastSeenAt = lastSeen, lastRating = rating))
 }

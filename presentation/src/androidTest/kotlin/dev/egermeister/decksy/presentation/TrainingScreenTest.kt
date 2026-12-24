@@ -1,0 +1,293 @@
+package dev.egermeister.decksy.presentation
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.FontScale
+import androidx.compose.ui.test.ForcedSize
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.then
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import dev.egermeister.decksy.domain.model.deck.DeckCard
+import dev.egermeister.decksy.domain.model.training.Answer
+import dev.egermeister.decksy.domain.model.training.GoalOutcome
+import dev.egermeister.decksy.domain.model.training.PlannedCard
+import dev.egermeister.decksy.domain.model.training.SessionResults
+import dev.egermeister.decksy.domain.model.training.TrainingSession
+import dev.egermeister.decksy.domain.model.training.TrainingSlot
+import dev.egermeister.decksy.presentation.designsystem.ScreenColumn
+import dev.egermeister.decksy.presentation.designsystem.theme.DecksyTheme
+import dev.egermeister.decksy.presentation.feature.training.ResultsScreen
+import dev.egermeister.decksy.presentation.feature.training.TrainingIntent
+import dev.egermeister.decksy.presentation.feature.training.TrainingScreen
+import dev.egermeister.decksy.presentation.feature.training.TrainingState
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class TrainingScreenTest {
+    @get:Rule val compose = createComposeRule()
+
+    // Keep the side/speaker/summary journey in one composition to catch state leakage.
+    @Suppress("LongMethod")
+    @Test
+    fun cardSidesSpeakerAndResultsInBothThemes() {
+        val dark = mutableStateOf(false)
+        val state = mutableStateOf(sample())
+        val results = mutableStateOf<SessionResults?>(null)
+        val intents = mutableListOf<TrainingIntent>()
+        var speech = 0
+        var done = 0
+        var more = 0
+        compose.setContent {
+            // This case verifies the normal row, independently of the emulator's width/font settings.
+            DeviceConfigurationOverride(
+                DeviceConfigurationOverride.ForcedSize(DpSize(400.dp, 800.dp)) then
+                    DeviceConfigurationOverride.FontScale(1f),
+            ) {
+                DecksyTheme(dark.value) {
+                    ScreenColumn {
+                        val summary = results.value
+                        if (summary == null) {
+                            TrainingScreen(state.value, { intent ->
+                                intents.add(intent)
+                                if (intent is TrainingIntent.Flip) {
+                                    state.value = state.value.copy(back = !state.value.back)
+                                }
+                            }, { speech++ }, {})
+                        } else {
+                            ResultsScreen(summary, false, { done++ }, { more++ })
+                        }
+                    }
+                }
+            }
+        }
+        listOf(false, true).forEach { theme ->
+            compose.runOnIdle {
+                dark.value = theme
+                results.value = null
+                state.value = sample()
+            }
+            compose.onNodeWithText("позволить себе").assertDoesNotExist()
+            compose.onNodeWithText("Got it").assertDoesNotExist()
+            compose.onNodeWithContentDescription("Pronounce English term").performScrollTo().performClick()
+            compose.onNodeWithText("Tap to flip").assertExists()
+            screenshot("training-${if (theme) "dark" else "light"}-front.png")
+            compose.onNodeWithText("afford", useUnmergedTree = true).performScrollTo().performClick()
+            compose.onNodeWithText("позволить себе").assertExists()
+            compose.onNodeWithText("I cannot afford a new car yet.").assertExists()
+            compose.onNodeWithText("I already know this word").assertDoesNotExist()
+            compose.onNodeWithText("Got it").performScrollTo().assertIsDisplayed()
+            val ratingTops =
+                listOf("Again", "Hard", "Got it").map {
+                    compose
+                        .onNodeWithText(it)
+                        .fetchSemanticsNode()
+                        .boundsInRoot.top
+                }
+            assertTrue("Default-size ratings must share one row", ratingTops.max() - ratingTops.min() < 1f)
+            screenshot("training-${if (theme) "dark" else "light"}-back.png")
+            compose.onNodeWithContentDescription("Pronounce English term").performScrollTo().performClick()
+            compose.onNodeWithText("Got it").performScrollTo().performClick()
+            listOf(10, 20, 30).forEach { count ->
+                compose.runOnIdle { results.value = summary(count) }
+                val heading =
+                    when (count) {
+                        10 -> "Nice work!"
+                        20 -> "Goal reached!"
+                        else -> "Great job!"
+                    }
+                compose.onNodeWithText(heading).performScrollTo().assertIsDisplayed()
+                compose.onNodeWithText("$count of 20 cards today").assertExists()
+                compose.onNodeWithText("Already known").assertDoesNotExist()
+                compose.onNodeWithText("Done").performScrollTo().performClick()
+                compose.onNodeWithText("10 more cards").performScrollTo().performClick()
+                screenshot("results-${if (theme) "dark" else "light"}-$count.png")
+            }
+            compose.runOnIdle {
+                val answers = mapOf(Answer.AGAIN to 2, Answer.HARD to 3, Answer.GOT_IT to 4, Answer.KNOWN to 1)
+                results.value = summary(20).copy(answers = answers)
+            }
+            compose.onNodeWithText("Already known").performScrollTo().assertIsDisplayed()
+        }
+        assertEquals(4, speech)
+        assertEquals(2, intents.count { it is TrainingIntent.Flip })
+        assertEquals(2, intents.count { it is TrainingIntent.Submit })
+        assertEquals(6, done)
+        assertEquals(6, more)
+    }
+
+    private fun sample(): TrainingState {
+        val card =
+            DeckCard(
+                "card",
+                "afford",
+                "позволить себе",
+                "I cannot afford a new car yet.",
+                "afford",
+                "verb",
+                "B1",
+            )
+        return TrainingState(
+            loading = false,
+            session =
+            TrainingSession(
+                "session",
+                "deck",
+                listOf(TrainingSlot(PlannedCard(card.id, true), card, null, null, null, 0)),
+                0,
+            ),
+        )
+    }
+
+    @Test fun longCardRemainsReadableAndGradableWithLargeTextInBothThemes() {
+        val dark = mutableStateOf(false)
+        val original = sample()
+        val slot = original.session!!.slots.single()
+        val card =
+            slot.content.copy(
+                term = "take something into account",
+                translation = "принимать что-либо во внимание, учитывать обстоятельства",
+                example = "Please take something into account before making your final decision.",
+                highlight = "take something into account",
+            )
+        val initial = original.copy(session = original.session!!.copy(slots = listOf(slot.copy(content = card))))
+        val state = mutableStateOf(initial)
+        val submitted = mutableListOf<Answer>()
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1.6f)) {
+                DecksyTheme(dark.value) {
+                    Box(Modifier.width(320.dp)) {
+                        ScreenColumn {
+                            TrainingScreen(state.value, { intent ->
+                                when (intent) {
+                                    is TrainingIntent.Flip -> state.value = state.value.copy(back = !state.value.back)
+                                    is TrainingIntent.Submit -> submitted.add(intent.answer)
+                                    else -> Unit
+                                }
+                            }, {}, {})
+                        }
+                    }
+                }
+            }
+        }
+        listOf(false, true).forEach { theme ->
+            compose.runOnIdle {
+                dark.value = theme
+                state.value = initial
+            }
+            compose.onNodeWithText(card.translation, useUnmergedTree = true).assertDoesNotExist()
+            compose.onNodeWithText(card.example, useUnmergedTree = true).assertDoesNotExist()
+            assertReadable(card.term)
+            compose.onNodeWithText(card.term, useUnmergedTree = true).performClick()
+            assertReadable(card.translation)
+            assertReadable(card.example)
+            compose.onNodeWithText("Again").performScrollTo()
+            screenshot("training-${if (theme) "dark" else "light"}-large-text.png")
+            listOf("Again", "Hard", "Got it").forEach {
+                assertReadable(it, singleLine = true)
+            }
+            compose.onNodeWithText("Got it").performScrollTo()
+            screenshot("training-${if (theme) "dark" else "light"}-large-text.png")
+            compose.onNodeWithText("Got it").performClick()
+        }
+        assertEquals(listOf(Answer.GOT_IT, Answer.GOT_IT), submitted)
+    }
+
+    private fun assertReadable(text: String, singleLine: Boolean = false) {
+        val node = compose.onNodeWithText(text, useUnmergedTree = true)
+        node.performScrollTo().assertIsDisplayed()
+        val layouts = mutableListOf<TextLayoutResult>()
+        node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertTrue("Missing text layout: $text", layouts.isNotEmpty())
+        layouts.forEach {
+            assertFalse("Clipped text: $text", it.didOverflowHeight)
+            assertEquals("Truncated text: $text", text.length, it.getLineEnd(it.lineCount - 1))
+            for (line in 0 until it.lineCount) {
+                assertFalse("Ellipsized text: $text", it.isLineEllipsized(line))
+            }
+            if (singleLine) assertEquals("Fragmented rating label: $text", 1, it.lineCount)
+        }
+    }
+
+    @Test fun outgoingSpeakerIsDisabledDuringTheCardSlide() {
+        val first = sample().session!!.slots.single()
+        val second =
+            first.copy(
+                card = first.card.copy(cardId = "second"),
+                content = first.content.copy(id = "second", term = "second"),
+            )
+        val session = TrainingSession("session", "deck", listOf(first, second), 0)
+        val state = mutableStateOf(sample().copy(session = session))
+        var spoken = 0
+        compose.setContent {
+            DecksyTheme { ScreenColumn { TrainingScreen(state.value, {}, { spoken++ }, {}) } }
+        }
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { state.value = state.value.copy(session = state.value.session!!.copy(nextSlot = 1)) }
+        compose.mainClock.advanceTimeBy(32)
+        val speaker = hasContentDescription("Pronounce English term")
+        compose.onNode(speaker and hasAnyAncestor(hasText("afford"))).assertIsNotEnabled().performClick()
+        compose.onNode(speaker and hasAnyAncestor(hasText("second"))).assertIsEnabled()
+        compose.runOnIdle { assertEquals(0, spoken) }
+        compose.mainClock.autoAdvance = true
+    }
+
+    private fun summary(count: Int) = SessionResults(
+        when (count) {
+            10 -> GoalOutcome.BELOW
+            20 -> GoalOutcome.REACHED
+            else -> GoalOutcome.EXTRA
+        },
+        count,
+        20,
+        if (count < 20) 5 else 6,
+        mapOf(Answer.AGAIN to 2, Answer.HARD to 3, Answer.GOT_IT to 5, Answer.KNOWN to 0),
+    )
+
+    private fun screenshot(name: String) {
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        // Android's RenderThread ripple uses wall time rather than Compose's test clock.
+        android.os.SystemClock.sleep(600)
+        val directory = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
+        File(directory, name).outputStream().use { output ->
+            compose
+                .onRoot()
+                .captureToImage()
+                .asAndroidBitmap()
+                .compress(Bitmap.CompressFormat.PNG, 100, output)
+        }
+    }
+}

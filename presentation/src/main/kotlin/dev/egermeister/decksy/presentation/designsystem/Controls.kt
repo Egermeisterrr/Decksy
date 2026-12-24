@@ -1,5 +1,3 @@
-@file:Suppress("FunctionNaming", "ktlint:standard:function-naming") // Compose naming convention.
-
 package dev.egermeister.decksy.presentation.designsystem
 
 import androidx.compose.foundation.Image
@@ -25,22 +23,23 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.egermeister.decksy.presentation.R
+import dev.egermeister.decksy.presentation.designsystem.Spacing
 
 @Composable
-fun BrandMark() {
+internal fun BrandMark() {
     Image(painterResource(R.drawable.decksy_mark), stringResource(R.string.brand_name), Modifier.size(112.dp))
 }
 
 @Composable
-fun ScreenColumn(content: @Composable ColumnScope.() -> Unit) {
+internal fun ScreenColumn(content: @Composable ColumnScope.() -> Unit) {
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
         Column(
             Modifier
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(24.dp)
+                .padding(Spacing.Screen)
                 .fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(Spacing.Section),
             horizontalAlignment = Alignment.CenterHorizontally,
             content = content,
         )
@@ -48,7 +47,7 @@ fun ScreenColumn(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-fun PrimaryButton(
+internal fun PrimaryButton(
     label: String,
     enabled: Boolean = true,
     contentColor: Color = MaterialTheme.colorScheme.onPrimary,
