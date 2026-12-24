@@ -1,41 +1,31 @@
 # Decksy
 
-[![Verify](https://github.com/Egermeisterrr/Decksy/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/Egermeisterrr/Decksy/actions/workflows/verify.yml)
+Decksy is an offline Android flashcard app for Russian speakers learning English. The bundled deck contains 1,000 everyday English words and phrases with Russian translations and example sentences. The app interface is in English.
 
-Decksy is an offline Android flashcard app for Russian speakers learning English. It comes with 1,000 everyday English words and phrases with Russian translations. The interface is in English.
+**Android 10 or later** · [GitHub Releases](https://github.com/Egermeisterrr/Decksy/releases)
 
-## Study with Decksy
+## Screenshots
 
-- Study in short sessions that mix new words and due reviews. Rate each answer to schedule its next review, or mark the word as already known.
-- Resume an unfinished session, track deck coverage and build a streak against a daily goal.
-- Choose a light, dark or system theme. Enable a daily reminder and hear words with an installed offline English voice.
+| Home | Flashcards | Session results |
+| --- | --- | --- |
+| ![Home in light theme showing daily progress, streak, and deck coverage](docs/qa/d08/home-light.png) | ![Card back in light theme showing the translation, an example, and rating buttons](docs/qa/d08/training-light.png) | ![Results in light theme showing that the daily goal was reached](docs/qa/d08/results-light.png) |
+| ![Home in dark theme showing daily progress, streak, and deck coverage](docs/qa/d08/home-dark.png) | ![Card back in dark theme showing the translation, an example, and rating buttons](docs/qa/d08/training-dark.png) | ![Results in dark theme showing that the daily goal was reached](docs/qa/d08/results-dark.png) |
 
-| Light | Dark |
+## What you can do
+
+- **Learn and review in short sessions.** Sessions draw from new words and reviews that are due. Flip a card to reveal its Russian translation and an English example. Rate it **Again**, **Hard**, or **Got it** to adjust when it returns.
+- **Tailor the deck to what you know.** Mark a word as already known to remove it from future sessions. Undo is available after marking it. If you leave mid-session, you can resume on the next unanswered card.
+- **See how practice adds up.** Choose a daily goal of 10, 20, 30, 50, or 100 cards. Home shows today's count, completed days and streak, and how much of the deck you've seen. Session results show the rating breakdown and how the session contributed to the daily goal.
+- **Listen and set a routine.** Use automatic pronunciation or tap to hear a word again with an installed offline English voice. Set an optional daily reminder and choose a light, dark, or system theme.
+
+The first version ships one English-to-Russian deck. Custom decks, imports and Russian-to-English practice are in the [backlog](docs/BACKLOG.md).
+
+## Technology stack
+
+| Area | Technologies and role |
 | --- | --- |
-| ![Decksy Home in light theme](docs/qa/d08/home-light.png) | ![Decksy Home in dark theme](docs/qa/d08/home-dark.png) |
-
-## Install
-
-Decksy requires Android 10 (API 29) or later. No signed APK is published yet. Published builds and their SHA-256 checksums will be available on [GitHub Releases](https://github.com/Egermeisterrr/Decksy/releases).
-
-The first version uses one bundled English-to-Russian deck. Pronunciation depends on an installed offline voice. Android can delay reminders, and notification permission is required where Android prompts for it.
-
-Custom decks, imports and Russian-to-English practice are deferred. See the [backlog](docs/BACKLOG.md).
-
-## Build from source
-
-Install Git, JDK 25, Android SDK command-line tools and Python 3.9+ for the dictionary checks. Set `JAVA_HOME` to JDK 25 and `ANDROID_HOME` to the SDK directory. Use the Gradle wrapper included in the repository.
-
-```sh
-git clone https://github.com/Egermeisterrr/Decksy.git
-cd Decksy
-sdkmanager --install 'platforms;android-37.0' 'build-tools;36.0.0' 'platform-tools'
-./gradlew :app:assembleDebug
-python3 scripts/validate_dictionary.py
-```
-
-The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. See [Build and verification](docs/BUILD.md) for quality checks and virtual-device testing and [Release delivery](docs/RELEASE.md) for release preparation.
-
-## Architecture
-
-Decksy is written in Kotlin. `:app` wires Android components and Hilt. `:presentation` uses Jetpack Compose, Material 3 and Navigation 3. `:domain` owns the scheduling rules and repository contracts. `:data` uses Room for study progress and DataStore for preferences. See [Android architecture](docs/ARCHITECTURE.md).
+| Android and UI | Kotlin, Jetpack Compose and Material 3. Navigation 3 manages destinations and restores navigation state. ViewModels expose immutable screen state through Kotlin coroutines and StateFlow. |
+| Study logic | A pure Kotlin/JVM domain module handles session selection, spaced repetition, session results and streaks. Injected time and randomness make the rules testable. |
+| Local storage | Room stores the deck, card progress, session history and daily totals. Preferences DataStore stores goals, theme, pronunciation and reminder settings. Kotlinx Serialization reads the bundled JSON deck. |
+| Android integration | Hilt supplies dependencies. Android TextToSpeech plays words using an installed offline voice. AlarmManager and local notifications power opt-in reminders. |
+| Build and verification | Gradle Kotlin DSL and a version catalog manage the build. KSP generates code for Room and Hilt. JUnit, Compose UI tests and Espresso cover behavior. Detekt, ktlint and Android Lint run in GitHub Actions. |
