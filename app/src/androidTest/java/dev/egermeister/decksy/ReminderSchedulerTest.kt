@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
@@ -34,6 +35,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestRule
 import org.junit.runner.RunWith
 import java.io.IOException
 import java.time.Clock
@@ -45,7 +47,13 @@ import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(AndroidJUnit4::class)
 class ReminderSchedulerTest {
-    @get:Rule val permissionRule = GrantPermissionRule.grant(Manifest.permission.POST_NOTIFICATIONS)
+    @get:Rule val permissionRule: TestRule =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            GrantPermissionRule.grant(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            // Notification runtime permission does not exist before API 33; still run every test.
+            TestRule { statement, _ -> statement }
+        }
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val settings = MutableStateFlow(StudySettings(reminderEnabled = true, onboardingCompleted = true))
     private val progress = MutableStateFlow(StudyProgress(0, 1, emptyList()))
