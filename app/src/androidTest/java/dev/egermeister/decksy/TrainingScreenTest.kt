@@ -1,8 +1,14 @@
 package dev.egermeister.decksy
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -16,6 +22,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.egermeister.decksy.domain.Answer
@@ -32,6 +42,8 @@ import dev.egermeister.decksy.presentation.feature.training.TrainingScreen
 import dev.egermeister.decksy.presentation.feature.training.TrainingState
 import dev.egermeister.decksy.presentation.theme.DecksyTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -83,6 +95,14 @@ class TrainingScreenTest {
             compose.onNodeWithText("I cannot afford a new car yet.").assertExists()
             compose.onNodeWithText("I already know this word").assertDoesNotExist()
             compose.onNodeWithText("Got it").performScrollTo().assertIsDisplayed()
+            val ratingTops =
+                listOf("Again", "Hard", "Got it").map {
+                    compose
+                        .onNodeWithText(it)
+                        .fetchSemanticsNode()
+                        .boundsInRoot.top
+                }
+            assertTrue("Default-size ratings must share one row", ratingTops.max() - ratingTops.min() < 1f)
             screenshot("training-${if (theme) "dark" else "light"}-back.png")
             compose.onNodeWithContentDescription("Pronounce English term").performScrollTo().performClick()
             compose.onNodeWithText("Got it").performScrollTo().performClick()
@@ -135,6 +155,80 @@ class TrainingScreenTest {
                     0,
                 ),
         )
+    }
+
+    @Test fun longCardRemainsReadableAndGradableWithLargeTextInBothThemes() {
+        val dark = mutableStateOf(false)
+        val original = sample()
+        val slot = original.session!!.slots.single()
+        val card =
+            slot.content.copy(
+                term = "take something into account",
+                translation = "принимать что-либо во внимание, учитывать обстоятельства",
+                example = "Please take something into account before making your final decision.",
+                highlight = "take something into account",
+            )
+        val initial = original.copy(session = original.session!!.copy(slots = listOf(slot.copy(content = card))))
+        val state = mutableStateOf(initial)
+        val submitted = mutableListOf<Answer>()
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1.6f)) {
+                DecksyTheme(dark.value) {
+                    Box(Modifier.width(320.dp)) {
+                        ScreenColumn {
+                            TrainingScreen(state.value, { intent ->
+                                when (intent) {
+                                    is TrainingIntent.Flip -> state.value = state.value.copy(back = !state.value.back)
+                                    is TrainingIntent.Submit -> submitted.add(intent.answer)
+                                    else -> Unit
+                                }
+                            }, {}, {})
+                        }
+                    }
+                }
+            }
+        }
+        listOf(false, true).forEach { theme ->
+            compose.runOnIdle {
+                dark.value = theme
+                state.value = initial
+            }
+            compose.onNodeWithText(card.translation, useUnmergedTree = true).assertDoesNotExist()
+            compose.onNodeWithText(card.example, useUnmergedTree = true).assertDoesNotExist()
+            assertReadable(card.term)
+            compose.onNodeWithText(card.term, useUnmergedTree = true).performClick()
+            assertReadable(card.translation)
+            assertReadable(card.example)
+            compose.onNodeWithText("Again").performScrollTo()
+            screenshot("training-${if (theme) "dark" else "light"}-large-text.png")
+            listOf("Again", "Hard", "Got it").forEach {
+                assertReadable(it, singleLine = true)
+            }
+            compose.onNodeWithText("Got it").performScrollTo()
+            screenshot("training-${if (theme) "dark" else "light"}-large-text.png")
+            compose.onNodeWithText("Got it").performClick()
+        }
+        assertEquals(listOf(Answer.GOT_IT, Answer.GOT_IT), submitted)
+    }
+
+    private fun assertReadable(
+        text: String,
+        singleLine: Boolean = false,
+    ) {
+        val node = compose.onNodeWithText(text, useUnmergedTree = true)
+        node.performScrollTo().assertIsDisplayed()
+        val layouts = mutableListOf<TextLayoutResult>()
+        node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertTrue("Missing text layout: $text", layouts.isNotEmpty())
+        layouts.forEach {
+            assertFalse("Clipped text: $text", it.didOverflowHeight)
+            assertEquals("Truncated text: $text", text.length, it.getLineEnd(it.lineCount - 1))
+            for (line in 0 until it.lineCount) {
+                assertFalse("Ellipsized text: $text", it.isLineEllipsized(line))
+            }
+            if (singleLine) assertEquals("Fragmented rating label: $text", 1, it.lineCount)
+        }
     }
 
     @Test fun outgoingSpeakerIsDisabledDuringTheCardSlide() {

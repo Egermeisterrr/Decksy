@@ -14,6 +14,21 @@ class LearningEngineTest {
     private val intervals = listOf(300L, 14400L, 86400L, 259200L, 432000L, 864000L, 1814400L, 3888000L)
 
     @Test
+    fun successChangesFromEarlyToDueAtTheExactMillisecond() {
+        val first = LearningEngine.answer(null, Answer.GOT_IT, now)
+        val due = first.dueAt!!
+        val early = LearningEngine.answer(first, Answer.GOT_IT, due.minusMillis(1))
+        assertEquals(3, early.reviewLevel)
+        assertEquals(due, early.dueAt)
+        for (answeredAt in listOf(due, due.plusMillis(1))) {
+            val result = LearningEngine.answer(first, Answer.GOT_IT, answeredAt)
+            assertEquals(4, result.reviewLevel)
+            assertEquals(answeredAt.plus(Duration.ofDays(3)), result.dueAt)
+            assertEquals(answeredAt, result.lastSeenAt)
+        }
+    }
+
+    @Test
     fun allRatingsAtEveryLevelIncludingEarlyAndDueBoundary() {
         for (rating in listOf(Answer.AGAIN, Answer.HARD, Answer.GOT_IT)) {
             val first = LearningEngine.answer(null, rating, now)

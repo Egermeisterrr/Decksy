@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -97,26 +99,53 @@ fun TrainingScreen(
             }
         }
         if (state.back) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(Answer.AGAIN, Answer.HARD, Answer.GOT_IT).forEach { answer ->
-                    Button(
-                        onClick = { intent(TrainingIntent.Submit(identity, answer)) },
-                        enabled = !state.busy,
-                        modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        colors =
-                            ButtonDefaults.buttonColors(
-                                containerColor = answerColor(answer),
-                                contentColor = RatingInk,
-                            ),
-                    ) { Text(stringResource(answerLabel(answer)), textAlign = TextAlign.Center) }
-                }
-            }
+            RatingButtons(enabled = !state.busy) { intent(TrainingIntent.Submit(identity, it)) }
         } else {
             TextButton(onClick = { intent(TrainingIntent.Submit(identity, Answer.KNOWN)) }, enabled = !state.busy) {
                 Text(stringResource(R.string.already_know), textAlign = TextAlign.Center)
             }
         }
+    }
+}
+
+@Composable
+private fun RatingButtons(
+    enabled: Boolean,
+    submit: (Answer) -> Unit,
+) {
+    // Preserve readable rating labels at large font scales and on compact screens.
+    val minimumRatingWidth = 96.dp * LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth < minimumRatingWidth * RatingAnswers.size + 16.dp) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                RatingOptions(enabled, Modifier.fillMaxWidth(), submit)
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                RatingOptions(enabled, Modifier.weight(1f), submit)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RatingOptions(
+    enabled: Boolean,
+    modifier: Modifier,
+    submit: (Answer) -> Unit,
+) {
+    RatingAnswers.forEach { answer ->
+        Button(
+            onClick = { submit(answer) },
+            enabled = enabled,
+            modifier = modifier.heightIn(min = 56.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors =
+                ButtonDefaults.buttonColors(
+                    containerColor = answerColor(answer),
+                    contentColor = RatingInk,
+                ),
+        ) { Text(stringResource(answerLabel(answer)), textAlign = TextAlign.Center) }
     }
 }
 
@@ -238,6 +267,7 @@ internal fun answerColor(answer: Answer): Color =
     }
 
 private val RatingInk = Color(0xFF080C39)
+private val RatingAnswers = listOf(Answer.AGAIN, Answer.HARD, Answer.GOT_IT)
 private const val FLIP_DEGREES = 180f
 private const val FLIP_MILLIS = 300
 private const val BACKING_TILT = 3f
