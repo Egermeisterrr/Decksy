@@ -1,13 +1,13 @@
 package dev.egermeister.decksy.presentation.feature.home
 
-import dev.egermeister.decksy.domain.PlannedCard
-import dev.egermeister.decksy.domain.StudyProgress
-import dev.egermeister.decksy.domain.streak
+import dev.egermeister.decksy.domain.learning.streak
+import dev.egermeister.decksy.domain.model.training.PlannedCard
+import dev.egermeister.decksy.domain.model.training.StudyProgress
 import java.time.DayOfWeek
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
-data class HomeState(
+internal data class HomeState(
     val loading: Boolean = true,
     val failed: Boolean = false,
     val starting: Boolean = false,
@@ -27,11 +27,6 @@ data class HomeState(
     val newCards: Int get() = plan.count { it.originallyNew }
     val reviews: Int get() = plan.size - newCards
 }
-
-data class HomeDay(
-    val date: LocalDate,
-    val completed: Boolean,
-)
 
 internal fun homeSnapshot(
     progress: StudyProgress,

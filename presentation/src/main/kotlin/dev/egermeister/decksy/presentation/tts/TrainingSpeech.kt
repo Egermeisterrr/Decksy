@@ -8,7 +8,7 @@ import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 
 /** Route-owned offline speech. All callbacks are marshalled to Main and invalidated on close. */
-class TrainingSpeech(
+internal class TrainingSpeech(
     context: Context,
     private val ready: () -> Unit,
     private val unavailable: () -> Unit,
@@ -51,10 +51,7 @@ class TrainingSpeech(
         ready()
     }
 
-    override fun speak(
-        term: String,
-        manual: Boolean,
-    ) {
+    override fun speak(term: String, manual: Boolean) {
         stop()
         if (closed) return
         if (!usable) {

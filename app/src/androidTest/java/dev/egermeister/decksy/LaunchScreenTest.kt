@@ -19,8 +19,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dagger.hilt.android.EntryPointAccessors
-import dev.egermeister.decksy.domain.Answer
-import dev.egermeister.decksy.domain.SlotIdentity
+import dev.egermeister.decksy.domain.model.training.Answer
+import dev.egermeister.decksy.domain.model.training.SlotIdentity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -42,113 +42,120 @@ class LaunchScreenTest {
                 SettingsTestAccess::class.java,
             ).preferences()
 
-    @Before fun freshPreferences() =
-        runBlocking {
-            preferences.edit { it.clear() }
-            Unit
-        }
+    @Before fun freshPreferences() = runBlocking {
+        preferences.edit { it.clear() }
+        Unit
+    }
 
     @After fun closeActivity() {
         if (::scenario.isInitialized) scenario.close()
     }
 
-    @Test fun completedOnboardingLaunchesHome() =
-        runBlocking {
-            preferences.edit { it[booleanPreferencesKey("onboarding_completed")] = true }
-            scenario = ActivityScenario.launch(MainActivity::class.java)
-            awaitText("Everyday English")
-            compose.onNodeWithText("Start learning").assertDoesNotExist()
-            scenario.recreate()
-            awaitText("Today")
-        }
+    @Test fun completedOnboardingLaunchesHome() = runBlocking {
+        preferences.edit { it[booleanPreferencesKey("onboarding_completed")] = true }
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        awaitText("Everyday English")
+        compose.onNodeWithText("Start learning").assertDoesNotExist()
+        scenario.recreate()
+        awaitText("Today")
+    }
 
-    @Test fun homeColdStartAndTrainingReturnInBothThemes() =
-        runBlocking {
-            val access =
-                EntryPointAccessors.fromApplication(
-                    InstrumentationRegistry.getInstrumentation().targetContext,
-                    SettingsTestAccess::class.java,
-                )
-            listOf("LIGHT", "DARK").forEach { theme ->
-                preferences.edit {
-                    it[booleanPreferencesKey("onboarding_completed")] = true
-                    it[stringPreferencesKey("theme")] = theme
-                }
-                scenario = ActivityScenario.launch(MainActivity::class.java)
-                awaitText("Start 10 cards")
-                val training = access.training()
-                val session = training.start("decksy.everyday-english.en-ru")!!
-                val answers = minOf(3, session.slots.size - session.nextSlot - 1)
-                repeat(answers) { offset ->
-                    val index = session.nextSlot + offset
-                    val slot = session.slots[index]
-                    assertTrue(
-                        training.submit(SlotIdentity(session.id, index, slot.card.cardId, slot.attempt), Answer.GOT_IT),
-                    )
-                }
-                scenario.recreate()
-                awaitText("Start 10 cards")
-                compose.onNodeWithText("Start 10 cards").performScrollTo().performClick()
-                awaitText("Tap to flip")
-                val resumed = training.observeSession(session.id).first()!!
-                assertEquals(session.nextSlot + answers, resumed.nextSlot)
-                assertEquals(session.slots.map { it.card }, resumed.slots.map { it.card })
-                assertEquals(session.id, training.start("decksy.everyday-english.en-ru")!!.id)
-                compose.onNodeWithContentDescription("Close training").performClick()
-                awaitText("Start 10 cards")
-                scenario.recreate()
-                awaitText("Start 10 cards")
-                scenario.close()
+    @Test fun homeColdStartAndTrainingReturnInBothThemes() = runBlocking {
+        val access =
+            EntryPointAccessors.fromApplication(
+                InstrumentationRegistry.getInstrumentation().targetContext,
+                SettingsTestAccess::class.java,
+            )
+        listOf("LIGHT", "DARK").forEach { theme ->
+            preferences.edit {
+                it[booleanPreferencesKey("onboarding_completed")] = true
+                it[stringPreferencesKey("theme")] = theme
             }
-        }
-
-    @Test fun finalExclusionUndoResultsContinuationAndRecreation() =
-        runBlocking {
-            preferences.edit { it[booleanPreferencesKey("onboarding_completed")] = true }
             scenario = ActivityScenario.launch(MainActivity::class.java)
             awaitText("Start 10 cards")
-            val access =
-                EntryPointAccessors.fromApplication(
-                    InstrumentationRegistry.getInstrumentation().targetContext,
-                    SettingsTestAccess::class.java,
-                )
             val training = access.training()
             val session = training.start("decksy.everyday-english.en-ru")!!
-            for (index in session.nextSlot until session.slots.lastIndex) {
+            val answers = minOf(3, session.slots.size - session.nextSlot - 1)
+            repeat(answers) { offset ->
+                val index = session.nextSlot + offset
                 val slot = session.slots[index]
                 assertTrue(
-                    training.submit(SlotIdentity(session.id, index, slot.card.cardId, slot.attempt), Answer.GOT_IT),
+                    training.submit(
+                        SlotIdentity(session.id, index, slot.card.cardId, slot.attempt),
+                        Answer.GOT_IT,
+                    ),
                 )
             }
+            scenario.recreate()
+            awaitText("Start 10 cards")
             compose.onNodeWithText("Start 10 cards").performScrollTo().performClick()
             awaitText("Tap to flip")
-            scenario.recreate()
-            awaitText("Tap to flip")
-            compose.onNodeWithText("I already know this word").performScrollTo().performClick()
-            awaitText("This session")
-            compose.onNodeWithText("Undo").performClick()
-            awaitText("Tap to flip")
-            val restored = training.observeSession(session.id).first()!!
-            assertEquals(session.slots.lastIndex, restored.nextSlot)
-            assertEquals(null, restored.slots.last().answer)
-            val restoredTerm =
-                restored.slots
-                    .last()
-                    .content.term
-            compose.onNodeWithText(restoredTerm, useUnmergedTree = true).performScrollTo().performClick()
-            awaitText("Got it")
-            compose.onNodeWithText("Got it").performScrollTo().performClick()
-            awaitText("This session")
-            scenario.recreate()
-            awaitText("This session")
-            compose.onNodeWithText("10 more cards").performScrollTo().performClick()
-            awaitText("Tap to flip")
-            val next = training.start("decksy.everyday-english.en-ru")!!
-            assertTrue(next.id != session.id)
+            val resumed = training.observeSession(session.id).first()!!
+            assertEquals(session.nextSlot + answers, resumed.nextSlot)
+            assertEquals(session.slots.map { it.card }, resumed.slots.map { it.card })
+            assertEquals(session.id, training.start("decksy.everyday-english.en-ru")!!.id)
             compose.onNodeWithContentDescription("Close training").performClick()
             awaitText("Start 10 cards")
-            assertTrue(training.observeSession(session.id).first()!!.completed)
+            scenario.recreate()
+            awaitText("Start 10 cards")
+            scenario.close()
         }
+    }
+
+    @Test fun finalExclusionUndoResultsContinuationAndRecreation() = runBlocking {
+        preferences.edit { it[booleanPreferencesKey("onboarding_completed")] = true }
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        awaitText("Start 10 cards")
+        val access =
+            EntryPointAccessors.fromApplication(
+                InstrumentationRegistry.getInstrumentation().targetContext,
+                SettingsTestAccess::class.java,
+            )
+        val training = access.training()
+        val session = training.start("decksy.everyday-english.en-ru")!!
+        for (index in session.nextSlot until session.slots.lastIndex) {
+            val slot = session.slots[index]
+            assertTrue(
+                training.submit(
+                    SlotIdentity(session.id, index, slot.card.cardId, slot.attempt),
+                    Answer.GOT_IT,
+                ),
+            )
+        }
+        compose.onNodeWithText("Start 10 cards").performScrollTo().performClick()
+        awaitText("Tap to flip")
+        scenario.recreate()
+        awaitText("Tap to flip")
+        compose.onNodeWithText("I already know this word").performScrollTo().performClick()
+        awaitText("This session")
+        compose.onNodeWithText("Undo").performClick()
+        awaitText("Tap to flip")
+        val restored = training.observeSession(session.id).first()!!
+        assertEquals(session.slots.lastIndex, restored.nextSlot)
+        assertEquals(null, restored.slots.last().answer)
+        val restoredTerm =
+            restored.slots
+                .last()
+                .content.term
+        compose
+            .onNodeWithText(
+                restoredTerm,
+                useUnmergedTree = true,
+            ).performScrollTo()
+            .performClick()
+        awaitText("Got it")
+        compose.onNodeWithText("Got it").performScrollTo().performClick()
+        awaitText("This session")
+        scenario.recreate()
+        awaitText("This session")
+        compose.onNodeWithText("10 more cards").performScrollTo().performClick()
+        awaitText("Tap to flip")
+        val next = training.start("decksy.everyday-english.en-ru")!!
+        assertTrue(next.id != session.id)
+        compose.onNodeWithContentDescription("Close training").performClick()
+        awaitText("Start 10 cards")
+        assertTrue(training.observeSession(session.id).first()!!.completed)
+    }
 
     @Test
     fun onboardingSettingsPersistAcrossRecreationAndBackReturnsHome() {
@@ -162,16 +169,27 @@ class LaunchScreenTest {
         compose.onNodeWithContentDescription("Settings").performClick()
         awaitText("Daily goal ·", substring = true)
         listOf(10, 20, 30, 50, 100).forEach { goal ->
-            compose.onNodeWithText("Daily goal ·", substring = true).performScrollTo().performClick()
+            compose
+                .onNodeWithText(
+                    "Daily goal ·",
+                    substring = true,
+                ).performScrollTo()
+                .performClick()
             compose.onNodeWithText(goal.toString()).performClick()
             compose.waitUntil(5_000) {
-                compose.onAllNodesWithText("Daily goal · $goal cards").fetchSemanticsNodes().isNotEmpty()
+                compose
+                    .onAllNodesWithText(
+                        "Daily goal · $goal cards",
+                    ).fetchSemanticsNodes()
+                    .isNotEmpty()
             }
         }
         listOf("Dark", "Light", "System").forEach { theme ->
             compose.onNodeWithText("Theme ·", substring = true).performScrollTo().performClick()
             compose.onNodeWithText(theme).performClick()
-            compose.waitUntil(5_000) { compose.onAllNodesWithText("Theme · $theme").fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(5_000) {
+                compose.onAllNodesWithText("Theme · $theme").fetchSemanticsNodes().isNotEmpty()
+            }
         }
         scenario.recreate()
         awaitText("Daily goal · 100 cards")
@@ -183,13 +201,15 @@ class LaunchScreenTest {
         compose.onNodeWithText("Today").assertIsDisplayed()
     }
 
-    private fun awaitText(
-        text: String,
-        substring: Boolean = false,
-    ) {
+    private fun awaitText(text: String, substring: Boolean = false) {
         try {
             compose.waitUntil(10_000) {
-                compose.onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().isNotEmpty()
+                compose
+                    .onAllNodesWithText(
+                        text,
+                        substring = substring,
+                    ).fetchSemanticsNodes()
+                    .isNotEmpty()
             }
         } catch (error: ComposeTimeoutException) {
             compose.onRoot(useUnmergedTree = true).printToLog("DecksyTest")

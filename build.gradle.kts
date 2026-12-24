@@ -18,6 +18,10 @@ subprojects {
     apply(plugin = "org.jlleitschuh.gradle.ktlint")
 
     configure<DetektExtension> {
+        buildUponDefaultConfig.set(true)
+        config.setFrom(rootProject.files("config/detekt.yml"))
+        buildUponDefaultConfig.set(true)
+        config.setFrom(rootProject.files("config/detekt.yml"))
         source.setFrom(fileTree("src") { include("**/*.kt") })
     }
 }

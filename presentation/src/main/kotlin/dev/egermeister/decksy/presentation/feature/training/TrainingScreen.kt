@@ -1,5 +1,3 @@
-@file:Suppress("FunctionNaming", "ktlint:standard:function-naming") // Compose naming convention.
-
 package dev.egermeister.decksy.presentation.feature.training
 
 import androidx.compose.animation.AnimatedContent
@@ -54,12 +52,13 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import dev.egermeister.decksy.domain.Answer
-import dev.egermeister.decksy.domain.DeckCard
+import dev.egermeister.decksy.domain.model.deck.DeckCard
+import dev.egermeister.decksy.domain.model.training.Answer
 import dev.egermeister.decksy.presentation.R
+import dev.egermeister.decksy.presentation.designsystem.StudyColors
 
 @Composable
-fun TrainingScreen(
+internal fun TrainingScreen(
     state: TrainingState,
     intent: (TrainingIntent) -> Unit,
     speak: () -> Unit,
@@ -109,10 +108,7 @@ fun TrainingScreen(
 }
 
 @Composable
-private fun RatingButtons(
-    enabled: Boolean,
-    submit: (Answer) -> Unit,
-) {
+private fun RatingButtons(enabled: Boolean, submit: (Answer) -> Unit) {
     // Preserve readable rating labels at large font scales and on compact screens.
     val minimumRatingWidth = 96.dp * LocalDensity.current.fontScale
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -129,11 +125,7 @@ private fun RatingButtons(
 }
 
 @Composable
-private fun RatingOptions(
-    enabled: Boolean,
-    modifier: Modifier,
-    submit: (Answer) -> Unit,
-) {
+private fun RatingOptions(enabled: Boolean, modifier: Modifier, submit: (Answer) -> Unit) {
     RatingAnswers.forEach { answer ->
         Button(
             onClick = { submit(answer) },
@@ -141,10 +133,10 @@ private fun RatingOptions(
             modifier = modifier.heightIn(min = 56.dp),
             shape = RoundedCornerShape(16.dp),
             colors =
-                ButtonDefaults.buttonColors(
-                    containerColor = answerColor(answer),
-                    contentColor = RatingInk,
-                ),
+            ButtonDefaults.buttonColors(
+                containerColor = answerColor(answer),
+                contentColor = RatingInk,
+            ),
         ) { Text(stringResource(answerLabel(answer)), textAlign = TextAlign.Center) }
     }
 }
@@ -167,12 +159,12 @@ private fun Flashcard(
         )
         Card(
             modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .graphicsLayer {
-                        rotationY = if (angle > FLIP_DEGREES / 2) angle - FLIP_DEGREES else angle
-                        cameraDistance = CAMERA_DISTANCE * density
-                    }.clickable(enabled = enabled, onClickLabel = stringResource(R.string.flip_card), onClick = flip),
+            Modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    rotationY = if (angle > FLIP_DEGREES / 2) angle - FLIP_DEGREES else angle
+                    cameraDistance = CAMERA_DISTANCE * density
+                }.clickable(enabled = enabled, onClickLabel = stringResource(R.string.flip_card), onClick = flip),
             shape = RoundedCornerShape(28.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
@@ -208,11 +200,7 @@ private fun Flashcard(
 }
 
 @Composable
-private fun CardSpeaker(
-    speak: () -> Unit,
-    enabled: Boolean,
-    unavailable: Boolean,
-) {
+private fun CardSpeaker(speak: () -> Unit, enabled: Boolean, unavailable: Boolean) {
     val message = remember { BringIntoViewRequester() }
     IconButton(
         onClick = speak,
@@ -241,32 +229,29 @@ private fun CardSpeaker(
     }
 }
 
-internal fun highlightedExample(card: DeckCard) =
-    buildAnnotatedString {
-        append(card.example)
-        val index = card.example.indexOf(card.highlight)
-        if (index >= 0) addStyle(SpanStyle(fontWeight = FontWeight.Bold), index, index + card.highlight.length)
-    }
+internal fun highlightedExample(card: DeckCard) = buildAnnotatedString {
+    append(card.example)
+    val index = card.example.indexOf(card.highlight)
+    if (index >= 0) addStyle(SpanStyle(fontWeight = FontWeight.Bold), index, index + card.highlight.length)
+}
 
-internal fun answerLabel(answer: Answer): Int =
-    when (answer) {
-        Answer.AGAIN -> R.string.again
-        Answer.HARD -> R.string.hard
-        Answer.GOT_IT -> R.string.got_it
-        Answer.KNOWN -> R.string.already_known
-    }
+internal fun answerLabel(answer: Answer): Int = when (answer) {
+    Answer.AGAIN -> R.string.again
+    Answer.HARD -> R.string.hard
+    Answer.GOT_IT -> R.string.got_it
+    Answer.KNOWN -> R.string.already_known
+}
 
 // Fixed pastel colors from the training design boards.
 @Suppress("MagicNumber")
-internal fun answerColor(answer: Answer): Color =
-    when (answer) {
-        Answer.AGAIN -> Color(0xFFFFC5D2)
-        Answer.HARD -> Color(0xFFFFEF9B)
-        Answer.GOT_IT -> Color(0xFFADF4CC)
-        Answer.KNOWN -> Color(0xFF3885FF)
-    }
+internal fun answerColor(answer: Answer): Color = when (answer) {
+    Answer.AGAIN -> StudyColors.Again
+    Answer.HARD -> StudyColors.Hard
+    Answer.GOT_IT -> StudyColors.GotIt
+    Answer.KNOWN -> StudyColors.Blue
+}
 
-private val RatingInk = Color(0xFF080C39)
+private val RatingInk = StudyColors.Ink
 private val RatingAnswers = listOf(Answer.AGAIN, Answer.HARD, Answer.GOT_IT)
 private const val FLIP_DEGREES = 180f
 private const val FLIP_MILLIS = 300

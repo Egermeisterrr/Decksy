@@ -3,6 +3,8 @@ package dev.egermeister.decksy.data
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.egermeister.decksy.data.local.database.DecksyDatabase
+import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -11,51 +13,70 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class TrainingMigrationTest {
     @Test
-    fun versionOneMigrationPreservesSessionProgressAndUndoWithInitialAttempt() =
-        runBlocking {
-            val instrumentation = InstrumentationRegistry.getInstrumentation()
-            val context = instrumentation.targetContext
-            val name = "migration-${UUID.randomUUID()}.db"
-            createVersionOneDatabase(name)
-            val database = Room.databaseBuilder(context, DecksyDatabase::class.java, name).build()
-            try {
-                val slot = database.sessionDao().slots("session").single()
-                assertEquals(0L, slot.attempt)
-                assertEquals("null", slot.undoSnapshot)
-                assertEquals("KNOWN", slot.answer)
-                assertNotNull(database.sessionDao().session("session"))
-                assertTrue(
-                    database
-                        .trainingDao()
-                        .progress("test")
-                        .single()
-                        .excluded,
-                )
-                assertEquals(
-                    1,
-                    database
-                        .trainingDao()
-                        .days()
-                        .single()
-                        .creditedCount,
-                )
-            } finally {
-                database.close()
-                context.deleteDatabase(name)
-            }
+    fun versionOneMigrationPreservesSessionProgressAndUndoWithInitialAttempt() = runBlocking {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val name = "migration-${UUID.randomUUID()}.db"
+        createVersionOneDatabase(name)
+        val database = Room.databaseBuilder(context, DecksyDatabase::class.java, name).build()
+        try {
+            val slot = database.sessionDao().slots("session").single()
+            assertEquals(0L, slot.attempt)
+            assertEquals("null", slot.undoSnapshot)
+            assertEquals("KNOWN", slot.answer)
+            assertNotNull(database.sessionDao().session("session"))
+            assertTrue(
+                database
+                    .trainingDao()
+                    .progress("test")
+                    .single()
+                    .excluded,
+            )
+            assertEquals(
+                1,
+                database
+                    .trainingDao()
+                    .days()
+                    .single()
+                    .creditedCount,
+            )
+        } finally {
+            database.close()
+            context.deleteDatabase(name)
         }
+    }
 
-    private fun createVersionOneDatabase(name: String) {
+    @Test fun versionTwoMigrationPreservesAttemptsAndAddsUndoIndex() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "migration-v2-${UUID.randomUUID()}.db"
+        createVersionOneDatabase(name, 2)
+        val database = Room.databaseBuilder(context, DecksyDatabase::class.java, name).build()
+        try {
+            assertEquals(7L, database.sessionDao().slots("session").single().attempt)
+            assertEquals(1, database.trainingDao().days().single().creditedCount)
+            val details = mutableListOf<String>()
+            database.openHelper.readableDatabase.query(
+                "EXPLAIN QUERY PLAN UPDATE session_slots SET undoSnapshot = NULL WHERE undoSnapshot IS NOT NULL",
+            ).use { cursor ->
+                while (cursor.moveToNext()) details.add(cursor.getString(3))
+            }
+            assertTrue(details.any { it.contains("index_session_slots_undoSnapshot") })
+        } finally {
+            database.close()
+            context.deleteDatabase(name)
+        }
+    }
+
+    private fun createVersionOneDatabase(name: String, version: Int = 1) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val schema =
             instrumentation.context.assets
-                .open("dev.egermeister.decksy.data.DecksyDatabase/1.json")
+                .open("dev.egermeister.decksy.data.local.database.DecksyDatabase/$version.json")
                 .bufferedReader()
                 .use { JSONObject(it.readText()).getJSONObject("database") }
         context.openOrCreateDatabase(name, 0, null).use { sqlite ->
@@ -88,6 +109,7 @@ class TrainingMigrationTest {
             sqlite.execSQL(
                 """
                 INSERT INTO session_slots
+                (sessionId, slotIndex, deckId, cardId, originallyNew, answer, answeredAt, localDate, undoSnapshot)
                 VALUES ('session', 0, 'test', 'card', 1, 'KNOWN', 2, '2026-01-01', 'null')
                 """.trimIndent(),
             )
@@ -97,8 +119,9 @@ class TrainingMigrationTest {
                 VALUES ('test', 'card', 'EN_TO_RU', 2, 1, NULL, NULL, 2, NULL)
                 """.trimIndent(),
             )
+            if (version == 2) sqlite.execSQL("UPDATE session_slots SET attempt = 7")
             sqlite.execSQL("INSERT INTO study_days VALUES ('2026-01-01', 10, 1, NULL)")
-            sqlite.version = 1
+            sqlite.version = version
         }
     }
 }

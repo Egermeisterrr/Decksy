@@ -1,5 +1,3 @@
-@file:Suppress("FunctionNaming", "ktlint:standard:function-naming") // Compose naming convention.
-
 package dev.egermeister.decksy.presentation.feature.settings
 
 import androidx.compose.foundation.layout.Arrangement
@@ -25,45 +23,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import dev.egermeister.decksy.domain.AppTheme
-import dev.egermeister.decksy.domain.StudySettings
+import dev.egermeister.decksy.domain.model.settings.AppTheme
 import dev.egermeister.decksy.presentation.R
-import dev.egermeister.decksy.presentation.designsystem.BrandMark
-import dev.egermeister.decksy.presentation.designsystem.PrimaryButton
 import dev.egermeister.decksy.presentation.designsystem.ScreenColumn
-import java.time.LocalTime
-import java.time.temporal.ChronoField
 
 @Composable
-fun OnboardingScreen(
-    settings: StudySettings,
-    onIntent: (SettingsIntent) -> Unit,
-) {
-    var goal by rememberSaveable { mutableStateOf(settings.dailyGoal) }
-    var enabled by rememberSaveable { mutableStateOf(settings.reminderEnabled) }
-    var minutes by rememberSaveable { mutableStateOf(settings.reminderTime.get(ChronoField.MINUTE_OF_DAY)) }
-    ScreenColumn {
-        BrandMark()
-        Text(stringResource(R.string.brand_name), style = MaterialTheme.typography.displaySmall)
-        Text(stringResource(R.string.set_daily_goal), style = MaterialTheme.typography.headlineMedium)
-        Text(stringResource(R.string.cards_per_day))
-        GoalChoices(goal) { goal = it }
-        ReminderControls(enabled, LocalTime.MIDNIGHT.plusMinutes(minutes.toLong()), { enabled = it }) {
-            minutes =
-                it.get(ChronoField.MINUTE_OF_DAY)
-        }
-        PrimaryButton(stringResource(R.string.start_learning)) {
-            onIntent(SettingsIntent.Complete(goal, enabled, LocalTime.MIDNIGHT.plusMinutes(minutes.toLong())))
-        }
-    }
-}
-
-@Composable
-fun SettingsScreen(
-    state: SettingsState,
-    onIntent: (SettingsIntent) -> Unit,
-    back: () -> Unit,
-) {
+internal fun SettingsScreen(state: SettingsState, onIntent: (SettingsIntent) -> Unit, back: () -> Unit) {
     val settings = state.settings ?: return
     var goals by rememberSaveable { mutableStateOf(false) }
     var themes by rememberSaveable { mutableStateOf(false) }
@@ -79,7 +44,7 @@ fun SettingsScreen(
                     Text(stringResource(R.string.daily_goal_value, settings.dailyGoal))
                 }
                 if (state.goalFrozen) Text(stringResource(R.string.goal_tomorrow))
-                ReminderControls(
+                ReminderRoute(
                     settings.reminderEnabled,
                     settings.reminderTime,
                     { onIntent(SettingsIntent.Reminder(it)) },
@@ -117,11 +82,7 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun ThemeDialog(
-    selected: AppTheme,
-    dismiss: () -> Unit,
-    select: (AppTheme) -> Unit,
-) {
+private fun ThemeDialog(selected: AppTheme, dismiss: () -> Unit, select: (AppTheme) -> Unit) {
     AlertDialog(
         onDismissRequest = dismiss,
         title = { Text(stringResource(R.string.theme)) },
@@ -147,11 +108,10 @@ private fun ThemeDialog(
 }
 
 @Composable
-private fun themeLabel(theme: AppTheme): String =
-    stringResource(
-        when (theme) {
-            AppTheme.SYSTEM -> R.string.theme_system
-            AppTheme.LIGHT -> R.string.theme_light
-            AppTheme.DARK -> R.string.theme_dark
-        },
-    )
+private fun themeLabel(theme: AppTheme): String = stringResource(
+    when (theme) {
+        AppTheme.SYSTEM -> R.string.theme_system
+        AppTheme.LIGHT -> R.string.theme_light
+        AppTheme.DARK -> R.string.theme_dark
+    },
+)

@@ -41,4 +41,4 @@ Runtime captures from the UI shell, compared with the first flow panels and the 
 | Light | [Onboarding](design/d05/onboarding-light.png) | [Reminder off](design/d05/settings-light.png) |
 | Dark | [Onboarding](design/d05/onboarding-dark.png) | [Reminder on](design/d05/settings-dark.png) |
 
-Home, training and results remain placeholders for their delivery steps. These captures do not represent the later study screens.
+These historical shell captures do not represent the implemented Home, training and results screens. See docs/qa/D08.md for later runtime evidence.

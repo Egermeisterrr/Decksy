@@ -1,5 +1,3 @@
-@file:Suppress("FunctionNaming", "ktlint:standard:function-naming") // Compose naming convention.
-
 package dev.egermeister.decksy.presentation.feature.training
 
 import androidx.compose.foundation.background
@@ -21,25 +19,22 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import dev.egermeister.decksy.domain.Answer
+import dev.egermeister.decksy.domain.model.training.Answer
+import dev.egermeister.decksy.domain.model.training.GoalOutcome
+import dev.egermeister.decksy.domain.model.training.SessionResults
 import dev.egermeister.decksy.presentation.R
 import dev.egermeister.decksy.presentation.designsystem.BrandMark
 import dev.egermeister.decksy.presentation.designsystem.PrimaryButton
+import dev.egermeister.decksy.presentation.designsystem.StudyColors
 
 @Composable
-fun ResultsScreen(
-    results: SessionResults,
-    busy: Boolean,
-    done: () -> Unit,
-    more: () -> Unit,
-) {
+internal fun ResultsScreen(results: SessionResults, busy: Boolean, done: () -> Unit, more: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         BrandMark()
         val heading =
@@ -77,7 +72,7 @@ fun ResultsScreen(
     }
 }
 
-private val GoalFlame = Color(0xFFFF8A00)
+private val GoalFlame = StudyColors.Flame
 
 @Composable
 private fun AnswerBreakdown(answers: Map<Answer, Int>) {
