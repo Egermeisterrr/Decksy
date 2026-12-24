@@ -2,6 +2,8 @@
 
 These are planned checks. Record actual results in the corresponding PR. A stage 2 document or board is not evidence that the app passed.
 
+See the [D08 verification report](qa/D08.md) for executed checks, screenshots and remaining acceptance gaps.
+
 | ID | Exercise | Expected result |
 |---|---|---|
 | Q01 | Clean start in airplane mode, import twice | Exactly 1,000 stable cards. Second import preserves progress. No online dependency. |
