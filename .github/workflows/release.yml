@@ -1,0 +1,187 @@
+name: Prepare Android release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: prepare-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build unsigned APK or rehearsal bundle
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'push' && github.ref_type == 'tag' && github.event.created &&
+           github.actor_id == github.event.repository.owner.id &&
+           github.triggering_actor == github.repository_owner) }}
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Record the build commit from main history
+        if: github.event_name == 'push'
+        id: source
+        run: |
+          sha="$(git rev-parse --verify 'HEAD^{commit}')"
+          if ! git merge-base --is-ancestor "$sha" refs/remotes/origin/main; then
+            echo "Release commit $sha is outside origin/main history." >&2
+            exit 1
+          fi
+          printf 'sha=%s\n' "$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: 'platforms;android-37.0 build-tools;36.0.0'
+      - name: Verify dictionary and build unsigned APK
+        run: |
+          python3 scripts/validate_dictionary.py
+          ./gradlew :app:assembleRelease
+      - name: Sign rehearsal APK with a temporary key
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          DECKSY_KEY_ALIAS: rehearsal
+        run: |
+          umask 077
+          key_dir="$(mktemp -d)"
+          trap 'rm -rf "$key_dir"' EXIT
+          export DECKSY_KEYSTORE="$key_dir/rehearsal.p12"
+          DECKSY_STORE_PASSWORD="$(openssl rand -hex 24)"
+          export DECKSY_STORE_PASSWORD
+          export DECKSY_KEY_PASSWORD="$DECKSY_STORE_PASSWORD"
+          keytool -genkeypair -storetype PKCS12 -keyalg RSA -keysize 3072 -validity 30 \
+            -keystore "$DECKSY_KEYSTORE" -alias "$DECKSY_KEY_ALIAS" \
+            -storepass:env DECKSY_STORE_PASSWORD -dname 'CN=Decksy release rehearsal'
+          keytool -exportcert -keystore "$DECKSY_KEYSTORE" -alias "$DECKSY_KEY_ALIAS" \
+            -storepass:env DECKSY_STORE_PASSWORD -file "$key_dir/rehearsal.der"
+          digest="$(sha256sum "$key_dir/rehearsal.der")"
+          export DECKSY_CERT_SHA256="${digest%% *}"
+          scripts/prepare_release.sh app/build/outputs/apk/release/app-release-unsigned.apk release-bundle
+      - name: Upload rehearsal APK, checksum and notes
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: decksy-rehearsal
+          path: release-bundle/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+      - name: Stage unsigned APK and build SHA
+        if: github.event_name == 'push'
+        env:
+          BUILD_SHA: ${{ steps.source.outputs.sha }}
+        run: |
+          mkdir -p unsigned-release
+          cp app/build/outputs/apk/release/app-release-unsigned.apk unsigned-release/
+          printf '%s\n' "$BUILD_SHA" > unsigned-release/build-sha.txt
+      - name: Upload unsigned release build
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: decksy-unsigned-release
+          path: unsigned-release/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  release:
+    name: Sign APK and prepare draft release
+    needs: build
+    if: github.event_name == 'push'
+    environment: release-signing
+    permissions:
+      actions: read
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Download unsigned build and load pinned release sources
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BUILD_SHA: ${{ needs.build.outputs.sha }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name decksy-unsigned-release --dir unsigned-release
+          if [[ ! "$BUILD_SHA" =~ ^[0-9a-f]{40}$ || "$(cat unsigned-release/build-sha.txt)" != "$BUILD_SHA" ]]; then
+            echo "Unsigned release artifact does not match the recorded build commit." >&2
+            exit 1
+          fi
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected a release tag in vMAJOR.MINOR.PATCH form." >&2
+            exit 1
+          fi
+          mkdir -p release-source/scripts release-source/docs/releases
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GH_REPO/contents/scripts/prepare_release.sh?ref=$BUILD_SHA" \
+            > release-source/scripts/prepare_release.sh
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GH_REPO/contents/docs/releases/$GITHUB_REF_NAME.md?ref=$BUILD_SHA" \
+            > "release-source/docs/releases/$GITHUB_REF_NAME.md"
+      - name: Ensure Android signing tools are installed
+        run: |
+          if [[ ! -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" ]]; then
+            sdkmanager --install 'build-tools;36.0.0'
+          fi
+      - name: Sign release APK with the protected key
+        env:
+          DECKSY_KEYSTORE_BASE64: ${{ secrets.DECKSY_KEYSTORE_BASE64 }}
+          DECKSY_STORE_PASSWORD: ${{ secrets.DECKSY_STORE_PASSWORD }}
+          DECKSY_KEY_PASSWORD: ${{ secrets.DECKSY_KEY_PASSWORD }}
+          DECKSY_KEY_ALIAS: ${{ vars.DECKSY_KEY_ALIAS }}
+          DECKSY_CERT_SHA256: ${{ vars.DECKSY_CERT_SHA256 }}
+        run: |
+          : "${DECKSY_KEYSTORE_BASE64:?Missing protected release keystore}"
+          umask 077
+          DECKSY_KEYSTORE="$(mktemp)"
+          export DECKSY_KEYSTORE
+          trap 'rm -f "$DECKSY_KEYSTORE"' EXIT
+          printf '%s' "$DECKSY_KEYSTORE_BASE64" | base64 --decode > "$DECKSY_KEYSTORE"
+          unset DECKSY_KEYSTORE_BASE64
+          bash release-source/scripts/prepare_release.sh unsigned-release/app-release-unsigned.apk release-bundle "$GITHUB_REF_NAME"
+      - name: Verify the remote tag and create draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BUILD_SHA: ${{ needs.build.outputs.sha }}
+        run: |
+          : "${BUILD_SHA:?Missing build commit SHA}"
+          cd release-bundle
+          sha256sum --check SHA256SUMS
+          printf '\nBuilt from commit `%s`.\n' "$BUILD_SHA" >> release-notes.md
+
+          tag_ref="refs/tags/$GITHUB_REF_NAME"
+          if ! refs="$(git ls-remote --exit-code "$GITHUB_SERVER_URL/$GH_REPO.git" "$tag_ref" "$tag_ref^{}")"; then
+            echo "Could not resolve release tag $GITHUB_REF_NAME on origin." >&2
+            exit 1
+          fi
+          tag_sha="$(awk -v ref="$tag_ref" '
+            $2 == ref { direct = $1 }
+            $2 == (ref "^{}") { peeled = $1 }
+            END { print (peeled != "" ? peeled : direct) }
+          ' <<< "$refs")"
+          if [[ "$tag_sha" != "$BUILD_SHA" ]]; then
+            echo "Release tag $GITHUB_REF_NAME on origin resolves to $tag_sha, but the APK was built from $BUILD_SHA." >&2
+            exit 1
+          fi
+
+          gh release create "$GITHUB_REF_NAME" "decksy-$GITHUB_REF_NAME.apk" SHA256SUMS \
+            --verify-tag --draft --title "Decksy $GITHUB_REF_NAME" --notes-file release-notes.md

@@ -5,6 +5,10 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+val releaseVersion = "1.0.0"
+val (major, minor, patch) = releaseVersion.split('.').map(String::toInt)
+require(major in 1..2099 && minor in 0..999 && patch in 0..999 && releaseVersion == "$major.$minor.$patch")
+
 android {
     namespace = "dev.egermeister.decksy"
     compileSdk {
@@ -26,8 +30,8 @@ android {
             libs.versions.compileSdk
                 .get()
                 .toInt()
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = major * 1_000_000 + minor * 1_000 + patch
+        versionName = releaseVersion
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
