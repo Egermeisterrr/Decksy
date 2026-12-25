@@ -1,31 +1,48 @@
 # Decksy
 
-Decksy is an offline Android flashcard app for Russian speakers learning English. The bundled deck contains 1,000 everyday English words and phrases with Russian translations and example sentences. The app interface is in English.
+Decksy is an offline Android flashcard app for Russian speakers learning English. The app interface is in English and requires Android 10 or later.
 
-**Android 10 or later** · [GitHub Releases](https://github.com/Egermeisterrr/Decksy/releases)
+[GitHub Releases](https://github.com/Egermeisterrr/Decksy/releases) · [![Verify](https://github.com/Egermeisterrr/Decksy/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/Egermeisterrr/Decksy/actions/workflows/verify.yml)
 
-## Screenshots
-
-| Home | Flashcards | Session results |
+| Home | Flashcards | Results |
 | --- | --- | --- |
-| ![Home in light theme showing daily progress, streak, and deck coverage](docs/qa/d08/home-light.png) | ![Card back in light theme showing the translation, an example, and rating buttons](docs/qa/d08/training-light.png) | ![Results in light theme showing that the daily goal was reached](docs/qa/d08/results-light.png) |
-| ![Home in dark theme showing daily progress, streak, and deck coverage](docs/qa/d08/home-dark.png) | ![Card back in dark theme showing the translation, an example, and rating buttons](docs/qa/d08/training-dark.png) | ![Results in dark theme showing that the daily goal was reached](docs/qa/d08/results-dark.png) |
+| ![Daily progress, streak, and deck coverage in light theme](docs/qa/d08/home-light.png) | ![Card back with translation, example, and ratings in light theme](docs/qa/d08/training-light.png) | ![Completed session and daily goal reached in light theme](docs/qa/d08/results-light.png) |
 
-## What you can do
+<details>
+<summary>Dark theme</summary>
 
-- **Learn and review in short sessions.** Sessions draw from new words and reviews that are due. Flip a card to reveal its Russian translation and an English example. Rate it **Again**, **Hard**, or **Got it** to adjust when it returns.
-- **Tailor the deck to what you know.** Mark a word as already known to remove it from future sessions. Undo is available after marking it. If you leave mid-session, you can resume on the next unanswered card.
-- **See how practice adds up.** Choose a daily goal of 10, 20, 30, 50, or 100 cards. Home shows today's count, completed days and streak, and how much of the deck you've seen. Session results show the rating breakdown and how the session contributed to the daily goal.
-- **Listen and set a routine.** Use automatic pronunciation or tap to hear a word again with an installed offline English voice. Set an optional daily reminder and choose a light, dark, or system theme.
+| Home | Flashcards | Results |
+| --- | --- | --- |
+| ![Daily progress, streak, and deck coverage in dark theme](docs/qa/d08/home-dark.png) | ![Card back with translation, example, and ratings in dark theme](docs/qa/d08/training-dark.png) | ![Completed session and daily goal reached in dark theme](docs/qa/d08/results-dark.png) |
 
-The first version ships one English-to-Russian deck. Custom decks, imports and Russian-to-English practice are in the [backlog](docs/BACKLOG.md).
+</details>
+
+## Features
+
+- **Offline vocabulary.** Study 1,000 bundled English words and phrases. Flip a card to reveal its Russian translation and an English example.
+- **Short sessions.** Practice up to 10 distinct cards at a time. Home previews how many will be new and how many will be reviews.
+- **Spaced repetition.** Rate a card **Again**, **Hard**, or **Got it** to determine when it comes up for review.
+- **Already known.** Exclude a familiar word from future sessions. Use **Undo** to restore the most recent exclusion while the prompt is visible.
+- **Resume where you left off.** Return to the same session and pick up at the next unanswered card.
+- **Session results.** See the rating breakdown, already-known count and daily goal status. Return Home or start another session.
+- **Deck coverage.** See how many distinct cards you have rated or marked as known, along with the percentage of the deck they represent.
+- **Daily goal and streak.** Choose 10, 20, 30, 50, or 100 cards per day. Track your count and completed days. The streak counts consecutive days on which you reached your goal and resets after a missed day.
+- **Pronunciation.** Hear the English word automatically or replay it on demand with an installed offline English voice.
+- **Reminders.** Opt in to a local notification around your chosen time if you still have cards to do for the day.
+- **Themes.** Choose Light, Dark or System.
+
+Future ideas are in the [backlog](docs/BACKLOG.md).
 
 ## Technology stack
 
 | Area | Technologies and role |
 | --- | --- |
-| Android and UI | Kotlin, Jetpack Compose and Material 3. Navigation 3 manages destinations and restores navigation state. ViewModels expose immutable screen state through Kotlin coroutines and StateFlow. |
-| Study logic | A pure Kotlin/JVM domain module handles session selection, spaced repetition, session results and streaks. Injected time and randomness make the rules testable. |
-| Local storage | Room stores the deck, card progress, session history and daily totals. Preferences DataStore stores goals, theme, pronunciation and reminder settings. Kotlinx Serialization reads the bundled JSON deck. |
-| Android integration | Hilt supplies dependencies. Android TextToSpeech plays words using an installed offline voice. AlarmManager and local notifications power opt-in reminders. |
-| Build and verification | Gradle Kotlin DSL and a version catalog manage the build. KSP generates code for Room and Hilt. JUnit, Compose UI tests and Espresso cover behavior. Detekt, ktlint and Android Lint run in GitHub Actions. |
+| Android UI | Kotlin, Jetpack Compose and Material 3 render the screens. Navigation 3 manages destinations and restores navigation state. ViewModels expose immutable screen state through coroutines and StateFlow. |
+| Study logic | Pure Kotlin/JVM rules handle session selection, spaced repetition, session results and streaks. |
+| Local storage | Room stores the deck, card progress, sessions and daily totals. Preferences DataStore stores settings. Kotlinx Serialization reads the bundled JSON deck. |
+| Platform integration | Hilt supplies dependencies. Android TextToSpeech plays words, and AlarmManager schedules local reminders. |
+| Build and tests | Gradle Kotlin DSL and a version catalog manage the build. KSP generates code for Room and Hilt. JUnit, Compose UI tests and Espresso cover behavior. |
+
+## Build & verification
+
+The Verify workflow runs JVM unit tests, Detekt, ktlint, Android Lint and debug APK assembly. It also checks the bundled dictionary against its baseline and runs the dictionary validator's unit tests. See [Build and verification](docs/BUILD.md) for local setup and commands.
