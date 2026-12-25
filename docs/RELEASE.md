@@ -16,7 +16,7 @@ Set these values on the `release-signing` environment:
 | Variable | `DECKSY_KEY_ALIAS` | Alias of the release signing key |
 | Variable | `DECKSY_CERT_SHA256` | Lowercase SHA-256 of the DER-encoded signing certificate, without separators |
 
-Gradle builds an unsigned, optimized release. The packaging script aligns and signs it with Android SDK Build Tools 36.0.0. The script verifies APK alignment, Android signature and certificate fingerprint, then verifies the checksum it writes to `SHA256SUMS`. Signing credentials are passed through environment variables. The keystore is used only during the signing step and is removed when that step exits. [Android APK signing](https://developer.android.com/tools/apksigner)
+The read-only build job passes the unsigned, optimized APK and its build SHA to the signing job through an artifact from the same run. The signing job uses Android SDK Build Tools 36.0.0 to align and sign the APK. The script verifies APK alignment, Android signature and certificate fingerprint, then verifies the checksum it writes to `SHA256SUMS`. Signing credentials are passed through environment variables. The keystore is used only during the signing step and is removed when that step exits. [Android APK signing](https://developer.android.com/tools/apksigner)
 
 ## Protect release tags
 
@@ -37,7 +37,25 @@ For an in-place upgrade rehearsal, build an older unsigned APK and the candidate
 
 1. Confirm the release commit passed Verify on `main`. Review the version, release notes and repository protection settings.
 2. As owner, create and push the matching annotated tag from that commit. For the first release the tag is `v1.0.0`. The workflow accepts an owner-pushed tag on `main` history and checks the tag against the APK version. It records the build commit and compares it with the current tag on `origin`. For an annotated tag it compares the commit the tag points to. A mismatch stops the workflow before draft creation.
-3. Download the APK and `SHA256SUMS` from the unpublished draft. The production job attaches these files directly to the draft. Run `shasum -a 256 -c SHA256SUMS` from the directory with the APK. Inspect the certificate using `apksigner verify --print-certs -Werr decksy-v1.0.0.apk` and compare it with the owner-held release certificate. Verify a fresh install and, once there is a previous release with that certificate, install the candidate over the previous APK on a verified virtual Android device and check study progress.
-4. Compare the build SHA printed in the draft notes with the commit that the remote tag points to. From a current checkout, run `git ls-remote origin refs/tags/v1.0.0 "refs/tags/v1.0.0^{}"` and use the SHA on the `^{}` line for an annotated tag, or the tag ref SHA for a lightweight tag. After reviewing the notes and attachments, the owner publishes the draft in GitHub Releases.
+3. Download the APK and `SHA256SUMS` from the unpublished draft. Set `RELEASE_TAG` to the tag shown in that draft. For the first release, use `v1.0.0`. Run these checks from the directory containing the downloads.
 
-If a run fails before draft creation, rerun it after correcting the cause. If a draft already exists, inspect it and its attachments in GitHub before preparing a replacement. The workflow never overwrites an existing release or publishes a draft. [GitHub CLI release creation](https://cli.github.com/manual/gh_release_create)
+   ```sh
+   RELEASE_TAG=v1.0.0
+   shasum -a 256 -c SHA256SUMS
+   apksigner verify --print-certs -Werr "decksy-$RELEASE_TAG.apk"
+   ```
+
+   Compare the certificate fingerprint with the owner-held release certificate. Verify a fresh install and, once there is a previous release with that certificate, install the candidate over the previous APK on a verified virtual Android device and check study progress.
+4. In the same shell, use a current checkout to resolve the remote tag.
+
+   ```sh
+   git ls-remote origin "refs/tags/$RELEASE_TAG" "refs/tags/$RELEASE_TAG^{}"
+   ```
+
+   Compare the build SHA printed in the draft notes with the SHA on the `^{}` line for an annotated tag, or the tag ref SHA for a lightweight tag. After reviewing the notes and attachments, the owner publishes the draft in GitHub Releases.
+
+## Recover from a failed run
+
+- Rerun with the same tag if the tagged commit is correct and the failure was external to it, such as a transient runner or network error, or an incorrect signing secret. A rerun uses the original commit. If the unsigned artifact expired, rerun all jobs to rebuild it.
+- If the fix requires a source change, such as adding missing release notes or correcting an APK version that disagrees with the tag, prepare a corrected commit on `main` with a higher version in `app/build.gradle.kts` and matching `docs/releases/v<new version>.md` notes. Push a new matching tag and leave the old tag in place.
+- If a draft already exists, review its notes and attachments before retrying. The workflow preserves existing releases and leaves draft publication to the owner. [GitHub CLI release creation](https://cli.github.com/manual/gh_release_create)
