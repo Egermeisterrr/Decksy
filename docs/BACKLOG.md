@@ -1,20 +1,34 @@
-# Deferred work
-
-The [issue index](ISSUES.md) tracks infrastructure, MVP and release work. The items below do not change the MVP acceptance criteria.
-
-## After MVP acceptance
-
-- Step 9 ([#18](https://github.com/Egermeisterrr/Decksy/issues/18)) covers the signed APK and public README. Verify installation and upgrades before the owner publishes the tagged APK and checksum.
-- Write the README after MVP acceptance. Include real light and dark screenshots, features, known limits, architecture, build instructions, CI badges and the download link when published.
+# Product backlog
 
 ## Deck management
 
-- Create, rename, select, edit and delete personal decks. Edit individual cards. Decide how changes affect an active session before implementing.
-- Show a list of manually excluded cards with search and Restore. Preserve coverage. Resolve whether the former interval resumes.
-- Support EN → RU and RU → EN selection. Track schedules separately per direction so recognition cannot advance recall. Mixed practice remains a proposal. Define ambiguity handling for Russian prompts and prevent English auto-speech from leaking answers.
+- Create, rename and delete personal decks. Add and edit cards, then choose a deck on Home to start practicing.
+- Search the list of excluded words and return cards to practice. Restored cards still count toward deck coverage.
+- Decide how edits affect an unfinished session and when a restored card should appear again.
 
-## Import and content
+## Practice direction
 
-- Paste words or translation pairs. Detect separators, preview parsed values, flag duplicates and support optional translation with explicit data-sharing choices.
-- Create a dedicated everyday expressions deck. Consider a second vocabulary pack and focused phrasal verbs or work English later.
-- Retain stable IDs when curating the current pack. Review vocabulary quality independently from structural validation. Before any license decision, consider code and content separately.
+- Choose **EN → RU** to recognize an English word or **RU → EN** to recall it from a Russian prompt. Keep a separate review schedule for each direction.
+- In **RU → EN**, add context to ambiguous prompts, such as *представлять друга при знакомстве* (introduce) and *представлять себе жизнь за границей* (imagine). Play English audio only after the learner reveals the answer.
+- Consider a **Mixed** mode that combines both directions in one session.
+
+## Bulk word import
+
+- Paste a list of words or word–translation pairs into a new or existing deck.
+- Detect separators, flag duplicates and let the learner correct the preview before saving.
+- Offer automatic translation for words pasted without a Russian equivalent. Ask before sending any text to an external service.
+
+## Vocabulary expansion
+
+- Build **Common Expressions**, a deck of everyday phrases with examples of how to use them in conversation.
+- Consider **Everyday English II** for more general vocabulary, **Phrasal Verbs** for focused practice and **Business English** for meetings and interviews.
+- Review translations and examples for natural usage. Keep card IDs stable when correcting wording so learners retain their progress.
+
+## Post-session mistake review
+
+- Tap **Again** or **Hard** on the results screen to revisit cards with that rating from the completed session.
+- Read the translation and example or replay the pronunciation. This review leaves daily totals, ratings and review dates unchanged.
+
+## Backup and restore
+
+**Needs further design.** Help learners recover personal decks and study progress after reinstalling Decksy or changing phones. Decide what to include, where to store backups and how to restore them safely when the device already has study data.
