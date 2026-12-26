@@ -2,6 +2,7 @@ package dev.egermeister.decksy.presentation
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -30,6 +31,7 @@ import dev.egermeister.decksy.domain.model.training.TrainingSession
 import dev.egermeister.decksy.domain.model.training.TrainingSlot
 import dev.egermeister.decksy.presentation.designsystem.ScreenColumn
 import dev.egermeister.decksy.presentation.designsystem.theme.DecksyTheme
+import dev.egermeister.decksy.presentation.feature.training.SessionReview
 import dev.egermeister.decksy.presentation.feature.training.TrainingIntent
 import dev.egermeister.decksy.presentation.feature.training.TrainingSpeechContent
 import dev.egermeister.decksy.presentation.feature.training.TrainingState
@@ -183,6 +185,34 @@ class TrainingSpeechTest {
             ).assertExists()
         compose.onNodeWithText("Undo").performScrollTo().performClick()
         compose.runOnIdle { assertTrue(restored) }
+    }
+
+    @Test fun reviewSpeaksOnlyOnRequestAndUnavailableSpeechDoesNotBlockNavigation() {
+        val session = sample().session!!
+        val completed = session.copy(nextSlot = 2, slots = session.slots.map { it.copy(answer = Answer.HARD) })
+        val player = FakeSpeech()
+        val factory = SpeechFactory { _, ready, unavailable ->
+            player.unavailable = unavailable
+            ready()
+            player
+        }
+        compose.setContent {
+            DecksyTheme {
+                ScreenColumn {
+                    SessionReview(sample().copy(session = completed), Answer.HARD, {}, rememberScrollState(), factory)
+                }
+            }
+        }
+        compose.runOnIdle { assertTrue(player.spoken.isEmpty()) }
+        compose.onNodeWithContentDescription("Pronounce English term").performScrollTo().performClick()
+        compose.onNodeWithText("Offline English speech is unavailable", substring = true).assertExists()
+        compose.onNodeWithText("Next").performScrollTo().performClick()
+        compose.onNodeWithText("second").assertExists()
+        compose.onNodeWithText("Offline English speech is unavailable", substring = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Pronounce English term").performScrollTo().performClick()
+        compose.onNodeWithText("Previous").performScrollTo().performClick()
+        compose.onNodeWithText("first").assertExists()
+        compose.runOnIdle { assertEquals(listOf("first" to true, "second" to true), player.spoken) }
     }
 
     private fun sample(): TrainingState {

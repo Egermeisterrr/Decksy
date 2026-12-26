@@ -3,6 +3,7 @@ package dev.egermeister.decksy.presentation
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
@@ -12,6 +13,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.ForcedSize
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -43,6 +45,7 @@ import dev.egermeister.decksy.domain.model.training.TrainingSlot
 import dev.egermeister.decksy.presentation.designsystem.ScreenColumn
 import dev.egermeister.decksy.presentation.designsystem.theme.DecksyTheme
 import dev.egermeister.decksy.presentation.feature.training.ResultsScreen
+import dev.egermeister.decksy.presentation.feature.training.SessionReview
 import dev.egermeister.decksy.presentation.feature.training.TrainingIntent
 import dev.egermeister.decksy.presentation.feature.training.TrainingScreen
 import dev.egermeister.decksy.presentation.feature.training.TrainingState
@@ -86,7 +89,7 @@ class TrainingScreenTest {
                                 }
                             }, { speech++ }, {})
                         } else {
-                            ResultsScreen(summary, false, { done++ }, { more++ })
+                            ResultsScreen(summary, false, { done++ }, { more++ }, {})
                         }
                     }
                 }
@@ -145,6 +148,45 @@ class TrainingScreenTest {
         assertEquals(2, intents.count { it is TrainingIntent.Submit })
         assertEquals(6, done)
         assertEquals(6, more)
+    }
+
+    @Test fun onlyNonemptyMistakeRowsOpenReviewInBothThemes() {
+        val dark = mutableStateOf(false)
+        val filter = mutableStateOf<Answer?>(null)
+        val slot = sample().session!!.slots.single().copy(answer = Answer.AGAIN)
+        val state = TrainingState(session = TrainingSession("session", "deck", listOf(slot), 1))
+        val answers = mapOf(Answer.AGAIN to 1, Answer.HARD to 0, Answer.GOT_IT to 0, Answer.KNOWN to 0)
+        val summary = mutableStateOf(summary(10).copy(answers = answers))
+        compose.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(400.dp, 800.dp))) {
+                DecksyTheme(dark.value) {
+                    ScreenColumn {
+                        val answer = filter.value
+                        if (answer == null) {
+                            ResultsScreen(summary.value, false, {}, {}) { filter.value = it }
+                        } else {
+                            SessionReview(state, answer, { filter.value = null }, rememberScrollState())
+                        }
+                    }
+                }
+            }
+        }
+        listOf(false, true).forEach { theme ->
+            val mode = if (theme) "dark" else "light"
+            compose.runOnIdle { dark.value = theme }
+            compose.onNodeWithText("Hard").assertHasNoClickAction()
+            compose.onNodeWithText("Got it").assertHasNoClickAction()
+            screenshot("summary-$mode.png")
+            compose.onNodeWithText("Again").performScrollTo().performClick()
+            compose.onNodeWithText("позволить себе").assertExists()
+            compose.onNodeWithText("Got it").assertDoesNotExist()
+            screenshot("review-$mode.png")
+            compose.onNodeWithText("Back to results").performScrollTo().performClick()
+            compose.onNodeWithText("Done").assertExists()
+            compose.onNodeWithText("10 more cards").assertExists()
+        }
+        compose.runOnIdle { summary.value = summary.value.copy(answers = answers + (Answer.AGAIN to 0)) }
+        compose.onNodeWithText("Again").assertHasNoClickAction()
     }
 
     private fun sample(): TrainingState {

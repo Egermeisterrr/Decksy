@@ -18,6 +18,7 @@ import dev.egermeister.decksy.domain.repository.SettingsRepository
 import dev.egermeister.decksy.domain.repository.TrainingRepository
 import dev.egermeister.decksy.domain.usecase.sessionResults
 import dev.egermeister.decksy.presentation.feature.training.TrainingIntent
+import dev.egermeister.decksy.presentation.feature.training.TrainingState
 import dev.egermeister.decksy.presentation.feature.training.TrainingViewModel
 import dev.egermeister.decksy.presentation.feature.training.highlightedExample
 import java.io.IOException
@@ -187,6 +188,20 @@ class TrainingTest {
         assertFalse(recreated.state.value.back)
         assertFalse(recreated.claimAutoplay(slot))
         assertEquals(slot, recreated.state.value.identity)
+    }
+
+    @Test fun reviewMatchesCompletedSlotsInSessionOrderOnly() {
+        val session = answeredSession(10)
+        val state = TrainingState(session = session)
+        val results = sessionResults(session, StudyProgress(10, 1000, listOf(StudyDay(DATE, 20, 10))))!!
+        assertEquals(listOf(0, 3, 6, 9), state.reviewIndices(Answer.AGAIN))
+        assertEquals(listOf(1, 4, 7), state.reviewIndices(Answer.HARD))
+        listOf(Answer.AGAIN, Answer.HARD).forEach {
+            assertEquals(results.answers.getValue(it), state.reviewIndices(it).size)
+            assertTrue(state.copy(session = session.copy(nextSlot = 9)).reviewIndices(it).isEmpty())
+        }
+        assertTrue(state.reviewIndices(Answer.GOT_IT).isEmpty())
+        assertTrue(state.reviewIndices(Answer.KNOWN).isEmpty())
     }
 
     @Test fun resultBoardsCountAllAnswersAndUseFinalAnswerDayAcrossMidnight() {

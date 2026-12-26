@@ -21,6 +21,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import dagger.hilt.android.EntryPointAccessors
 import dev.egermeister.decksy.domain.model.training.Answer
 import dev.egermeister.decksy.domain.model.training.SlotIdentity
+import dev.egermeister.decksy.domain.model.training.TrainingSession
+import dev.egermeister.decksy.domain.repository.BUNDLED_DECK_ID
+import dev.egermeister.decksy.domain.repository.TrainingRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -112,13 +115,17 @@ class LaunchScreenTest {
                 SettingsTestAccess::class.java,
             )
         val training = access.training()
-        val session = training.start("decksy.everyday-english.en-ru")!!
-        for (index in session.nextSlot until session.slots.lastIndex) {
+        val session = freshReviewSession(training)
+        for (index in 0 until session.slots.lastIndex) {
             val slot = session.slots[index]
             assertTrue(
                 training.submit(
                     SlotIdentity(session.id, index, slot.card.cardId, slot.attempt),
-                    Answer.GOT_IT,
+                    when (session.slots.lastIndex - index) {
+                        1 -> Answer.HARD
+                        2, 3 -> Answer.AGAIN
+                        else -> Answer.GOT_IT
+                    },
                 ),
             )
         }
@@ -128,11 +135,45 @@ class LaunchScreenTest {
         awaitText("Tap to flip")
         compose.onNodeWithText("I already know this word").performScrollTo().performClick()
         awaitText("This session")
+        compose.onNodeWithText("Hard").performScrollTo().performClick()
+        awaitText("Back to results")
         compose.onNodeWithText("Undo").performClick()
         awaitText("Tap to flip")
         val restored = training.observeSession(session.id).first()!!
         assertEquals(session.slots.lastIndex, restored.nextSlot)
         assertEquals(null, restored.slots.last().answer)
+        rateRestoredCard(restored)
+        awaitText("This session")
+        scenario.recreate()
+        awaitText("This session")
+        val completed = training.observeSnapshot(session.id).first()
+        verifyReview(checkNotNull(completed.session))
+        assertEquals(completed, training.observeSnapshot(session.id).first())
+        compose.onNodeWithText("10 more cards").performScrollTo().performClick()
+        awaitText("Tap to flip")
+        val next = training.start("decksy.everyday-english.en-ru")!!
+        assertTrue(next.id != session.id)
+        compose.onNodeWithContentDescription("Close training").performClick()
+        awaitText("Start 10 cards")
+        assertTrue(training.observeSession(session.id).first()!!.completed)
+    }
+
+    private suspend fun freshReviewSession(training: TrainingRepository): TrainingSession {
+        // Home tests can leave a partially answered plan in Room, even after preferences are reset.
+        val plan = checkNotNull(training.start(BUNDLED_DECK_ID))
+        if (plan.nextSlot == 0) return plan
+        for (index in plan.nextSlot until plan.slots.size) {
+            val slot = plan.slots[index]
+            val identity = SlotIdentity(plan.id, index, slot.card.cardId, slot.attempt)
+            assertTrue(training.submit(identity, Answer.GOT_IT))
+        }
+        val fresh = checkNotNull(training.start(BUNDLED_DECK_ID))
+        assertTrue(fresh.id != plan.id)
+        assertEquals(0, fresh.nextSlot)
+        return fresh
+    }
+
+    private fun rateRestoredCard(restored: TrainingSession) {
         val restoredTerm =
             restored.slots
                 .last()
@@ -145,16 +186,30 @@ class LaunchScreenTest {
             .performClick()
         awaitText("Got it")
         compose.onNodeWithText("Got it").performScrollTo().performClick()
-        awaitText("This session")
-        scenario.recreate()
-        awaitText("This session")
-        compose.onNodeWithText("10 more cards").performScrollTo().performClick()
-        awaitText("Tap to flip")
-        val next = training.start("decksy.everyday-english.en-ru")!!
-        assertTrue(next.id != session.id)
-        compose.onNodeWithContentDescription("Close training").performClick()
-        awaitText("Start 10 cards")
-        assertTrue(training.observeSession(session.id).first()!!.completed)
+    }
+
+    private fun verifyReview(session: TrainingSession) {
+        val again = session.slots.filter { it.answer == Answer.AGAIN }
+        val hard = session.slots.single { it.answer == Answer.HARD }
+        repeat(2) {
+            compose.onNodeWithText("Again").performScrollTo().performClick()
+            awaitText(again.first().content.term)
+            compose.onNodeWithText("1 / 2").assertExists()
+            compose.onNodeWithText("Next").performScrollTo().performClick()
+            awaitText(again.last().content.term)
+            scenario.recreate()
+            awaitText("2 / 2")
+            compose.onNodeWithText(again.last().content.translation).assertExists()
+            compose.onNodeWithText(again.last().content.example).assertExists()
+            compose.onNodeWithText(hard.content.term).assertDoesNotExist()
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            awaitText("This session")
+            compose.onNodeWithText("Hard").performScrollTo().performClick()
+            awaitText(hard.content.term)
+            compose.onNodeWithText("1 / 1").assertExists()
+            compose.onNodeWithText("Back to results").performScrollTo().performClick()
+            awaitText("Done")
+        }
     }
 
     @Test

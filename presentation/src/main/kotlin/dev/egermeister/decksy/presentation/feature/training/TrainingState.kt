@@ -1,5 +1,6 @@
 package dev.egermeister.decksy.presentation.feature.training
 
+import dev.egermeister.decksy.domain.model.training.Answer
 import dev.egermeister.decksy.domain.model.training.SessionResults
 import dev.egermeister.decksy.domain.model.training.SlotIdentity
 import dev.egermeister.decksy.domain.model.training.TrainingSession
@@ -18,6 +19,14 @@ internal data class TrainingState(
     val nextSessionId: String? = null,
     val goHome: Boolean = false,
 ) {
+    fun reviewIndices(answer: Answer): List<Int> {
+        val completed = session?.takeIf { it.completed } ?: return emptyList()
+        return when (answer) {
+            Answer.AGAIN, Answer.HARD -> completed.slots.indices.filter { completed.slots[it].answer == answer }
+            Answer.GOT_IT, Answer.KNOWN -> emptyList()
+        }
+    }
+
     val writeFailed get() = actionWriteFailed || ratingWriteFailed
     val current get() = session?.let { it.slots.getOrNull(it.nextSlot) }
     val identity get() =

@@ -1,11 +1,13 @@
 package dev.egermeister.decksy.presentation.feature.training
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -34,7 +36,13 @@ import dev.egermeister.decksy.presentation.designsystem.PrimaryButton
 import dev.egermeister.decksy.presentation.designsystem.StudyColors
 
 @Composable
-internal fun ResultsScreen(results: SessionResults, busy: Boolean, done: () -> Unit, more: () -> Unit) {
+internal fun ResultsScreen(
+    results: SessionResults,
+    busy: Boolean,
+    done: () -> Unit,
+    more: () -> Unit,
+    review: (Answer) -> Unit,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         BrandMark()
         val heading =
@@ -66,7 +74,7 @@ internal fun ResultsScreen(results: SessionResults, busy: Boolean, done: () -> U
                 style = MaterialTheme.typography.titleLarge,
             )
         }
-        AnswerBreakdown(results.answers)
+        AnswerBreakdown(results.answers, busy, review)
         PrimaryButton(stringResource(R.string.done), enabled = !busy, onClick = done)
         TextButton(onClick = more, enabled = !busy) { Text(stringResource(R.string.more_cards)) }
     }
@@ -75,17 +83,29 @@ internal fun ResultsScreen(results: SessionResults, busy: Boolean, done: () -> U
 private val GoalFlame = StudyColors.Flame
 
 @Composable
-private fun AnswerBreakdown(answers: Map<Answer, Int>) {
+private fun AnswerBreakdown(answers: Map<Answer, Int>, busy: Boolean, review: (Answer) -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
             Text(
                 stringResource(R.string.this_session),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
-            Answer.entries.filter { it != Answer.KNOWN || answers.getValue(it) > 0 }.forEach { answer ->
+            val visible = Answer.entries.filter { it != Answer.KNOWN || answers.getValue(it) > 0 }
+            visible.forEach { answer ->
+                if (answer != visible.first()) HorizontalDivider()
+                val count = answers.getValue(answer)
+                val canReview = count > 0 && (answer == Answer.AGAIN || answer == Answer.HARD)
+                val action =
+                    if (canReview) {
+                        Modifier.clickable(enabled = !busy, onClickLabel = stringResource(R.string.review_cards)) {
+                            review(answer)
+                        }
+                    } else {
+                        Modifier
+                    }
                 Row(
-                    Modifier.fillMaxWidth(),
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).then(action),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -95,9 +115,13 @@ private fun AnswerBreakdown(answers: Map<Answer, Int>) {
                         Modifier.weight(1f),
                         style = MaterialTheme.typography.titleMedium,
                     )
-                    Text(answers.getValue(answer).toString(), fontWeight = FontWeight.Bold)
+                    Text(count.toString(), fontWeight = FontWeight.Bold)
+                    if (canReview) {
+                        Icon(painterResource(R.drawable.ic_chevron), null, tint = MaterialTheme.colorScheme.primary)
+                    } else {
+                        Box(Modifier.size(24.dp))
+                    }
                 }
-                if (answer != Answer.KNOWN) HorizontalDivider()
             }
         }
     }
