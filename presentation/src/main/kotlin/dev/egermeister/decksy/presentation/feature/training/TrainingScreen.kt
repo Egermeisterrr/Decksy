@@ -142,6 +142,19 @@ private fun RatingOptions(enabled: Boolean, modifier: Modifier, submit: (Answer)
 }
 
 @Composable
+private fun Modifier.flipOnClick(enabled: Boolean, flip: (() -> Unit)?): Modifier {
+    if (flip == null) return this
+    // The rotation provides feedback. A ripple here paints the rectangular bounds outside the card.
+    return clickable(
+        interactionSource = null,
+        indication = null,
+        enabled = enabled,
+        onClickLabel = stringResource(R.string.flip_card),
+        onClick = flip,
+    )
+}
+
+@Composable
 internal fun Flashcard(
     card: DeckCard,
     back: Boolean,
@@ -164,17 +177,7 @@ internal fun Flashcard(
                 .graphicsLayer {
                     rotationY = if (angle > FLIP_DEGREES / 2) angle - FLIP_DEGREES else angle
                     cameraDistance = CAMERA_DISTANCE * density
-                }.then(
-                    if (flip == null) {
-                        Modifier
-                    } else {
-                        Modifier.clickable(
-                            enabled = enabled,
-                            onClickLabel = stringResource(R.string.flip_card),
-                            onClick = flip,
-                        )
-                    },
-                ),
+                }.flipOnClick(enabled, flip),
             shape = RoundedCornerShape(28.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),

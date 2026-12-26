@@ -21,11 +21,11 @@ private fun OnboardingDark() {
 @Preview(name = "Settings light reminders off", showBackground = true)
 @Composable
 private fun SettingsLight() {
-    DecksyTheme(false) { SettingsScreen(SettingsState(StudySettings()), {}, {}) }
+    DecksyTheme(false) { SettingsScreen(SettingsState(StudySettings()), {}, {}, "1.0.0") }
 }
 
 @Preview(name = "Settings dark reminders on", showBackground = true, fontScale = 1.5f)
 @Composable
 private fun SettingsDark() {
-    DecksyTheme(true) { SettingsScreen(SettingsState(StudySettings(reminderEnabled = true)), {}, {}) }
+    DecksyTheme(true) { SettingsScreen(SettingsState(StudySettings(reminderEnabled = true)), {}, {}, "1.0.0") }
 }

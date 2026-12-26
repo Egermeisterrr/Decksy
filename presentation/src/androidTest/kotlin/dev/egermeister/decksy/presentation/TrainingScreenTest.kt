@@ -1,6 +1,5 @@
 package dev.egermeister.decksy.presentation
 
-import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -24,17 +23,16 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.then
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import dev.egermeister.decksy.domain.model.deck.DeckCard
 import dev.egermeister.decksy.domain.model.training.Answer
 import dev.egermeister.decksy.domain.model.training.GoalOutcome
@@ -49,7 +47,6 @@ import dev.egermeister.decksy.presentation.feature.training.SessionReview
 import dev.egermeister.decksy.presentation.feature.training.TrainingIntent
 import dev.egermeister.decksy.presentation.feature.training.TrainingScreen
 import dev.egermeister.decksy.presentation.feature.training.TrainingState
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -105,7 +102,7 @@ class TrainingScreenTest {
             compose.onNodeWithText("Got it").assertDoesNotExist()
             compose.onNodeWithContentDescription("Pronounce English term").performScrollTo().performClick()
             compose.onNodeWithText("Tap to flip").assertExists()
-            screenshot("training-${if (theme) "dark" else "light"}-front.png")
+            compose.screenshot("training-${if (theme) "dark" else "light"}-front.png")
             compose.onNodeWithText("afford", useUnmergedTree = true).performScrollTo().performClick()
             compose.onNodeWithText("позволить себе").assertExists()
             compose.onNodeWithText("I cannot afford a new car yet.").assertExists()
@@ -119,7 +116,7 @@ class TrainingScreenTest {
                         .boundsInRoot.top
                 }
             assertTrue("Default-size ratings must share one row", ratingTops.max() - ratingTops.min() < 1f)
-            screenshot("training-${if (theme) "dark" else "light"}-back.png")
+            compose.screenshot("training-${if (theme) "dark" else "light"}-back.png")
             compose.onNodeWithContentDescription("Pronounce English term").performScrollTo().performClick()
             compose.onNodeWithText("Got it").performScrollTo().performClick()
             listOf(10, 20, 30).forEach { count ->
@@ -135,7 +132,7 @@ class TrainingScreenTest {
                 compose.onNodeWithText("Already known").assertDoesNotExist()
                 compose.onNodeWithText("Done").performScrollTo().performClick()
                 compose.onNodeWithText("10 more cards").performScrollTo().performClick()
-                screenshot("results-${if (theme) "dark" else "light"}-$count.png")
+                compose.screenshot("results-${if (theme) "dark" else "light"}-$count.png")
             }
             compose.runOnIdle {
                 val answers = mapOf(Answer.AGAIN to 2, Answer.HARD to 3, Answer.GOT_IT to 4, Answer.KNOWN to 1)
@@ -176,17 +173,46 @@ class TrainingScreenTest {
             compose.runOnIdle { dark.value = theme }
             compose.onNodeWithText("Hard").assertHasNoClickAction()
             compose.onNodeWithText("Got it").assertHasNoClickAction()
-            screenshot("summary-$mode.png")
+            compose.screenshot("summary-$mode.png")
             compose.onNodeWithText("Again").performScrollTo().performClick()
             compose.onNodeWithText("позволить себе").assertExists()
             compose.onNodeWithText("Got it").assertDoesNotExist()
-            screenshot("review-$mode.png")
+            compose.screenshot("review-$mode.png")
             compose.onNodeWithText("Back to results").performScrollTo().performClick()
             compose.onNodeWithText("Done").assertExists()
             compose.onNodeWithText("10 more cards").assertExists()
         }
         compose.runOnIdle { summary.value = summary.value.copy(answers = answers + (Answer.AGAIN to 0)) }
         compose.onNodeWithText("Again").assertHasNoClickAction()
+    }
+
+    @Test
+    fun pressingCardKeepsSurfaceAndRoundedCornersUnchangedOnBothSides() {
+        val state = mutableStateOf(sample())
+        compose.setContent {
+            DecksyTheme(darkTheme = true) {
+                ScreenColumn {
+                    TrainingScreen(state.value, { intent ->
+                        if (intent is TrainingIntent.Flip) state.value = state.value.copy(back = !state.value.back)
+                    }, {}, {})
+                }
+            }
+        }
+        listOf("Tap to flip", "позволить себе").forEach { side ->
+            val card = compose.onNodeWithText(side).performScrollTo()
+            val idle = card.captureToImage().asAndroidBitmap()
+            card.performTouchInput { down(centerLeft + androidx.compose.ui.geometry.Offset(24f, 0f)) }
+            // RenderThread runs the press indication on wall time.
+            android.os.SystemClock.sleep(400)
+            val pressed = card.captureToImage().asAndroidBitmap()
+            compose.mainClock.autoAdvance = false
+            card.performTouchInput { up() }
+            compose.mainClock.advanceTimeBy(80)
+            compose.screenshot("flip-${if (state.value.back) "to-back" else "to-front"}.png", settle = false)
+            compose.mainClock.autoAdvance = true
+            assertTrue("Unexpected press overlay on $side", idle.sameAs(pressed))
+        }
+        compose.onNodeWithText("Tap to flip").assertExists()
     }
 
     private fun sample(): TrainingState {
@@ -256,12 +282,12 @@ class TrainingScreenTest {
             assertReadable(card.translation)
             assertReadable(card.example)
             compose.onNodeWithText("Again").performScrollTo()
-            screenshot("training-${if (theme) "dark" else "light"}-large-text.png")
+            compose.screenshot("training-${if (theme) "dark" else "light"}-large-text.png")
             listOf("Again", "Hard", "Got it").forEach {
                 assertReadable(it, singleLine = true)
             }
             compose.onNodeWithText("Got it").performScrollTo()
-            screenshot("training-${if (theme) "dark" else "light"}-large-text.png")
+            compose.screenshot("training-${if (theme) "dark" else "light"}-large-text.png")
             compose.onNodeWithText("Got it").performClick()
         }
         assertEquals(listOf(Answer.GOT_IT, Answer.GOT_IT), submitted)
@@ -317,19 +343,4 @@ class TrainingScreenTest {
         if (count < 20) 5 else 6,
         mapOf(Answer.AGAIN to 2, Answer.HARD to 3, Answer.GOT_IT to 5, Answer.KNOWN to 0),
     )
-
-    private fun screenshot(name: String) {
-        compose.mainClock.advanceTimeBy(1_000)
-        compose.waitForIdle()
-        // Android's RenderThread ripple uses wall time rather than Compose's test clock.
-        android.os.SystemClock.sleep(600)
-        val directory = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
-        File(directory, name).outputStream().use { output ->
-            compose
-                .onRoot()
-                .captureToImage()
-                .asAndroidBitmap()
-                .compress(Bitmap.CompressFormat.PNG, 100, output)
-        }
-    }
 }
