@@ -14,11 +14,16 @@
     <string name="back">Back</string>
     <string name="settings">Settings</string>
     <!-- Numeric goal is always plural, or the formatted count has no inflected noun. -->
-    <string name="daily_goal_value" tools:ignore="PluralsCandidate">Daily goal · %1$d cards</string>
+    <string name="daily_goal_value" tools:ignore="PluralsCandidate">%1$d cards</string>
     <string name="goal_tomorrow">Your new daily goal starts tomorrow.</string>
     <string name="auto_pronunciation">Auto pronunciation</string>
     <string name="theme">Theme</string>
-    <string name="theme_value">Theme · %1$s</string>
+    <string name="daily_goal">Daily goal</string>
+    <string name="study">Study</string>
+    <string name="appearance">Appearance</string>
+    <string name="about">About</string>
+    <string name="app_description">Offline English flashcards</string>
+    <string name="app_version">Version %1$s</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>

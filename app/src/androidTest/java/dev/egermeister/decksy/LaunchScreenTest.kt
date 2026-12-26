@@ -4,6 +4,8 @@ import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -222,34 +224,30 @@ class LaunchScreenTest {
         awaitText("Everyday English")
         compose.onNodeWithText("Everyday English").assertIsDisplayed()
         compose.onNodeWithContentDescription("Settings").performClick()
-        awaitText("Daily goal ·", substring = true)
+        awaitText("Daily goal")
+        compose.onNodeWithText("Reminder time").assertIsNotEnabled()
+        compose.onNodeWithText("19:00").assertIsNotEnabled()
         listOf(10, 20, 30, 50, 100).forEach { goal ->
-            compose
-                .onNodeWithText(
-                    "Daily goal ·",
-                    substring = true,
-                ).performScrollTo()
-                .performClick()
+            compose.onNodeWithText("Daily goal").performScrollTo().performClick()
             compose.onNodeWithText(goal.toString()).performClick()
-            compose.waitUntil(5_000) {
-                compose
-                    .onAllNodesWithText(
-                        "Daily goal · $goal cards",
-                    ).fetchSemanticsNodes()
-                    .isNotEmpty()
-            }
+            awaitText("$goal cards")
         }
+        compose.onNodeWithText("Appearance").performScrollTo().assertIsDisplayed()
         listOf("Dark", "Light", "System").forEach { theme ->
-            compose.onNodeWithText("Theme ·", substring = true).performScrollTo().performClick()
-            compose.onNodeWithText(theme).performClick()
+            compose.onNodeWithText(theme).performScrollTo().performClick()
             compose.waitUntil(5_000) {
-                compose.onAllNodesWithText("Theme · $theme").fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodes(hasText(theme) and isSelected()).fetchSemanticsNodes().isNotEmpty()
             }
         }
+        compose.onNodeWithText("About").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Offline English flashcards").performScrollTo().assertIsDisplayed()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        compose.onNodeWithText("Version $version").performScrollTo().assertIsDisplayed()
         scenario.recreate()
-        awaitText("Daily goal · 100 cards")
-        compose.onNodeWithText("Daily goal · 100 cards").assertIsDisplayed()
-        compose.onNodeWithText("Back").performScrollTo().performClick()
+        awaitText("100 cards")
+        compose.onNodeWithText("100 cards").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Back").performScrollTo().performClick()
         compose.onNodeWithText("Today").assertIsDisplayed()
         scenario.recreate()
         awaitText("Today")
