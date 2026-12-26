@@ -22,6 +22,8 @@ import dagger.hilt.android.EntryPointAccessors
 import dev.egermeister.decksy.domain.model.training.Answer
 import dev.egermeister.decksy.domain.model.training.SlotIdentity
 import dev.egermeister.decksy.domain.model.training.TrainingSession
+import dev.egermeister.decksy.domain.repository.BUNDLED_DECK_ID
+import dev.egermeister.decksy.domain.repository.TrainingRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -113,8 +115,8 @@ class LaunchScreenTest {
                 SettingsTestAccess::class.java,
             )
         val training = access.training()
-        val session = training.start("decksy.everyday-english.en-ru")!!
-        for (index in session.nextSlot until session.slots.lastIndex) {
+        val session = freshReviewSession(training)
+        for (index in 0 until session.slots.lastIndex) {
             val slot = session.slots[index]
             assertTrue(
                 training.submit(
@@ -154,6 +156,21 @@ class LaunchScreenTest {
         compose.onNodeWithContentDescription("Close training").performClick()
         awaitText("Start 10 cards")
         assertTrue(training.observeSession(session.id).first()!!.completed)
+    }
+
+    private suspend fun freshReviewSession(training: TrainingRepository): TrainingSession {
+        // Home tests can leave a partially answered plan in Room, even after preferences are reset.
+        val plan = checkNotNull(training.start(BUNDLED_DECK_ID))
+        if (plan.nextSlot == 0) return plan
+        for (index in plan.nextSlot until plan.slots.size) {
+            val slot = plan.slots[index]
+            val identity = SlotIdentity(plan.id, index, slot.card.cardId, slot.attempt)
+            assertTrue(training.submit(identity, Answer.GOT_IT))
+        }
+        val fresh = checkNotNull(training.start(BUNDLED_DECK_ID))
+        assertTrue(fresh.id != plan.id)
+        assertEquals(0, fresh.nextSlot)
+        return fresh
     }
 
     private fun rateRestoredCard(restored: TrainingSession) {
