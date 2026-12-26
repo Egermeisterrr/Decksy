@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -29,6 +30,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.egermeister.decksy.domain.model.training.Answer
 import dev.egermeister.decksy.domain.model.training.SlotIdentity
 import dev.egermeister.decksy.presentation.R
 import dev.egermeister.decksy.presentation.designsystem.PrimaryButton
@@ -46,32 +48,25 @@ internal fun TrainingRoute(
     model: TrainingViewModel = hiltViewModel(),
 ) {
     val state by model.state.collectAsStateWithLifecycle()
-    val currentHome by rememberUpdatedState(home)
-    val currentDestination by rememberUpdatedState(destination)
     LaunchedEffect(model, sessionId) { model.onIntent(TrainingIntent.Load(sessionId)) }
-    LaunchedEffect(state.goHome, state.nextSessionId, state.session?.completed) {
-        val nextId = state.nextSessionId
-        val session = state.session
-        when {
-            state.goHome -> currentHome()
-            nextId != null -> currentDestination(nextId, false)
-            session != null && session.completed != results ->
-                currentDestination(sessionId, session.completed)
-        }
-    }
+    TrainingNavigation(state, sessionId, results, home, destination)
     val exit = { model.onIntent(TrainingIntent.Exit) }
-    BackHandler(onBack = exit)
+    var review by rememberSaveable(sessionId) { mutableStateOf<Answer?>(null) }
+    val closeReview = { review = null }
+    BackHandler { if (review != null) closeReview() else exit() }
     val snackbar = remember { SnackbarHostState() }
     UndoSnackbar(state.undo, state.undoPromptRevision, snackbar, model::onIntent)
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
+        val summaryScroll = rememberScrollState()
+        val scroll = if (review == null) summaryScroll else rememberScrollState()
         Column(
             Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(Spacing.Screen),
             verticalArrangement = Arrangement.spacedBy(Spacing.Section),
         ) {
@@ -84,7 +79,14 @@ internal fun TrainingRoute(
                 state.loading -> Text(stringResource(R.string.loading))
                 results ->
                     state.results?.let {
-                        ResultsScreen(it, state.busy, exit) { model.onIntent(TrainingIntent.Continue) }
+                        val filter = review
+                        if (filter != null) {
+                            SessionReview(state, filter, closeReview, scroll)
+                        } else {
+                            ResultsScreen(it, state.busy, exit, { model.onIntent(TrainingIntent.Continue) }) { answer ->
+                                review = answer
+                            }
+                        }
                     }
                 state.current != null ->
                     TrainingSpeechContent(
@@ -100,12 +102,54 @@ internal fun TrainingRoute(
 }
 
 @Composable
+private fun TrainingNavigation(
+    state: TrainingState,
+    sessionId: String,
+    results: Boolean,
+    home: () -> Unit,
+    destination: (String, Boolean) -> Unit,
+) {
+    val currentHome by rememberUpdatedState(home)
+    val currentDestination by rememberUpdatedState(destination)
+    LaunchedEffect(state.goHome, state.nextSessionId, state.session?.completed) {
+        val nextId = state.nextSessionId
+        val session = state.session
+        when {
+            state.goHome -> currentHome()
+            nextId != null -> currentDestination(nextId, false)
+            session != null && session.completed != results ->
+                currentDestination(sessionId, session.completed)
+        }
+    }
+}
+
+@Composable
 internal fun TrainingSpeechContent(
     state: TrainingState,
     intent: (TrainingIntent) -> Unit,
     claimAutoplay: (SlotIdentity) -> Boolean,
     exit: () -> Unit,
     speechFactory: SpeechFactory = AndroidSpeechFactory,
+) {
+    CardSpeech(
+        state.identity,
+        state.current?.content?.term,
+        state.autoPronunciation,
+        claimAutoplay,
+        speechFactory,
+    ) { speak, unavailable ->
+        TrainingScreen(state, intent, speak, exit, unavailable)
+    }
+}
+
+@Composable
+internal fun CardSpeech(
+    identity: SlotIdentity?,
+    term: String?,
+    autoPronunciation: Boolean,
+    claimAutoplay: (SlotIdentity) -> Boolean,
+    speechFactory: SpeechFactory,
+    content: @Composable (speak: () -> Unit, unavailable: Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -131,32 +175,30 @@ internal fun TrainingSpeechContent(
             speech = null
         }
     }
-    val identity = state.identity
     LaunchedEffect(identity) { unavailable = false }
-    LaunchedEffect(identity, initialized, phase, state.autoPronunciation) {
+    LaunchedEffect(identity, initialized, phase, autoPronunciation) {
         speech?.stop()
         if (pendingManual != identity) pendingManual = null
-        val current = state.current
         val resumed = initialized && phase.isAtLeast(Lifecycle.State.RESUMED)
-        if (resumed && identity != null && current != null) {
+        if (resumed && identity != null && term != null) {
             val manual = pendingManual != null
             val autoplay = claimAutoplay(identity)
-            if (manual || autoplay) speech?.speak(current.content.term, manual = manual)
+            if (manual || autoplay) speech?.speak(term, manual = manual)
             // Deliberately not an effect key: clearing this request must not stop its own utterance.
             pendingManual = null
         }
     }
-    TrainingScreen(state, intent, speak = {
+    content({
         if (initialized && phase.isAtLeast(Lifecycle.State.RESUMED)) {
             identity?.let(claimAutoplay)
-            state.current?.let { speech?.speak(it.content.term, manual = true) }
+            term?.let { speech?.speak(it, manual = true) }
         } else {
             pendingManual = identity
         }
-    }, exit = exit, speechUnavailable = unavailable)
+    }, unavailable)
 }
 
-private val AndroidSpeechFactory = SpeechFactory(::TrainingSpeech)
+internal val AndroidSpeechFactory = SpeechFactory(::TrainingSpeech)
 
 @Composable
 private fun UndoSnackbar(

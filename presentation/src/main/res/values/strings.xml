@@ -80,4 +80,8 @@
     <string name="great_job">Great job!</string>
     <string name="this_session">This session</string>
     <string name="more_cards">10 more cards</string>
+    <string name="review_cards">Review cards</string>
+    <string name="back_to_results">Back to results</string>
+    <string name="previous_card">Previous</string>
+    <string name="next_card">Next</string>
 </resources>

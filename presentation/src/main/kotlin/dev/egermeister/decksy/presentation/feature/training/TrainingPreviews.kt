@@ -84,6 +84,7 @@ private fun ResultsPreview(dark: Boolean) {
                 false,
                 {},
                 {},
+                {},
             )
         }
     }

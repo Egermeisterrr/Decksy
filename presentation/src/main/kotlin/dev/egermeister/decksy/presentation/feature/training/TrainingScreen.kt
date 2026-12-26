@@ -142,11 +142,11 @@ private fun RatingOptions(enabled: Boolean, modifier: Modifier, submit: (Answer)
 }
 
 @Composable
-private fun Flashcard(
+internal fun Flashcard(
     card: DeckCard,
     back: Boolean,
     enabled: Boolean,
-    flip: () -> Unit,
+    flip: (() -> Unit)?,
     speaker: @Composable () -> Unit,
 ) {
     val angle by animateFloatAsState(if (back) FLIP_DEGREES else 0f, tween(FLIP_MILLIS), label = "Card flip")
@@ -164,7 +164,17 @@ private fun Flashcard(
                 .graphicsLayer {
                     rotationY = if (angle > FLIP_DEGREES / 2) angle - FLIP_DEGREES else angle
                     cameraDistance = CAMERA_DISTANCE * density
-                }.clickable(enabled = enabled, onClickLabel = stringResource(R.string.flip_card), onClick = flip),
+                }.then(
+                    if (flip == null) {
+                        Modifier
+                    } else {
+                        Modifier.clickable(
+                            enabled = enabled,
+                            onClickLabel = stringResource(R.string.flip_card),
+                            onClick = flip,
+                        )
+                    },
+                ),
             shape = RoundedCornerShape(28.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
@@ -200,7 +210,7 @@ private fun Flashcard(
 }
 
 @Composable
-private fun CardSpeaker(speak: () -> Unit, enabled: Boolean, unavailable: Boolean) {
+internal fun CardSpeaker(speak: () -> Unit, enabled: Boolean, unavailable: Boolean) {
     val message = remember { BringIntoViewRequester() }
     IconButton(
         onClick = speak,
