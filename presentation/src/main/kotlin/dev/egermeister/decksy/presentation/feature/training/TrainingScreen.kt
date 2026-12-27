@@ -35,10 +35,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import dev.egermeister.decksy.domain.model.deck.DeckCard
 import dev.egermeister.decksy.domain.model.training.Answer
 import dev.egermeister.decksy.domain.model.training.Direction
+import dev.egermeister.decksy.domain.model.training.TrainingSlot
 import dev.egermeister.decksy.presentation.R
 import dev.egermeister.decksy.presentation.designsystem.StudyColors
 
@@ -96,11 +94,11 @@ internal fun TrainingScreen(
             // Outgoing content keeps its original identity; stale actions are rejected by the model.
             val item = session.slots[slot.index]
             Flashcard(
-                item.content,
+                item,
                 state.back && slot == identity,
                 !state.busy && slot == identity,
                 { intent(TrainingIntent.Flip(slot)) },
-                reverse = item.card.direction == Direction.RU_TO_EN,
+                revealHint = { intent(TrainingIntent.RevealHint(slot)) },
             ) {
                 CardSpeaker(speak, enabled = slot == identity, unavailable = speechUnavailable && slot == identity)
             }
@@ -164,14 +162,14 @@ private fun Modifier.flipOnClick(enabled: Boolean, flip: (() -> Unit)?): Modifie
 
 @Composable
 internal fun Flashcard(
-    card: DeckCard,
+    slot: TrainingSlot,
     back: Boolean,
     enabled: Boolean,
     flip: (() -> Unit)?,
-    reverse: Boolean = false,
+    revealHint: () -> Unit = {},
     speaker: @Composable () -> Unit,
 ) {
-    var hinted by rememberSaveable(card.id) { mutableStateOf(false) }
+    val card = slot.content
     val angle by animateFloatAsState(if (back) FLIP_DEGREES else 0f, tween(FLIP_MILLIS), label = "Card flip")
     Box(Modifier.fillMaxWidth().padding(8.dp)) {
         Box(
@@ -198,8 +196,8 @@ internal fun Flashcard(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
             ) {
-                if (reverse && !back) {
-                    RussianPrompt(card, hinted, enabled) { hinted = true }
+                if (slot.card.direction == Direction.RU_TO_EN && !back) {
+                    RussianPrompt(card, slot.hintRevealed, enabled, revealHint)
                 } else {
                     EnglishTerm(card.term)
                     speaker()

@@ -7,6 +7,8 @@ import dev.egermeister.decksy.data.local.entity.CardEntity
 import dev.egermeister.decksy.data.local.entity.SessionSlotEntity
 import dev.egermeister.decksy.data.local.entity.StudySessionEntity
 
+// Keep the conditional writes for a slot and its owning session together.
+@Suppress("TooManyFunctions")
 @Dao
 internal interface SessionDao {
     @Query("SELECT * FROM session_slots WHERE sessionId = :id AND slotIndex = :index")
@@ -41,6 +43,16 @@ internal interface SessionDao {
         """,
     )
     suspend fun cards(id: String): List<CardEntity>
+
+    @Query(
+        """
+        UPDATE session_slots SET hintRevealed = 1
+        WHERE sessionId = :id AND slotIndex = :index AND cardId = :cardId AND attempt = :attempt
+        AND direction = 'RU_TO_EN' AND answer IS NULL AND hintRevealed = 0
+        AND EXISTS (SELECT 1 FROM study_sessions WHERE sessionId = :id AND status = 'ACTIVE' AND nextSlot = :index)
+        """,
+    )
+    suspend fun revealHint(id: String, index: Int, cardId: String, attempt: Long): Int
 
     @Query("UPDATE session_slots SET undoSnapshot = NULL WHERE undoSnapshot IS NOT NULL")
     suspend fun clearUndo()

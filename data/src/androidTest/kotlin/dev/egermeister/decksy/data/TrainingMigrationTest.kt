@@ -96,6 +96,7 @@ class TrainingMigrationTest {
             val slots = database.sessionDao().slots(active.sessionId)
             assertEquals(listOf("card", "next"), slots.map { it.cardId })
             assertTrue(slots.all { it.direction == "EN_TO_RU" })
+            assertTrue(slots.none { it.hintRevealed })
             assertEquals("GOT_IT", slots.first().answer)
             assertEquals(123456L, database.trainingDao().progress("test").single().dueAt)
         } finally {

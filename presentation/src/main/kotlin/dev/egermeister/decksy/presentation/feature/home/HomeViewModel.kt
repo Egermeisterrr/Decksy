@@ -111,6 +111,8 @@ internal class HomeViewModel @Inject constructor(
                 if (session == null) {
                     observe()
                 } else {
+                    // Home can pause before Room emits the new session and resume before the next refresh.
+                    mutableState.value = mutableState.value.copy(activeSessionId = session.id)
                     effectChannel.send(OpenTraining(session.id))
                 }
             } catch (cancelled: CancellationException) {

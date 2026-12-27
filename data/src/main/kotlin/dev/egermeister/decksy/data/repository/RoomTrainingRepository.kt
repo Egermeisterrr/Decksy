@@ -59,17 +59,19 @@ internal class RoomTrainingRepository(
         database.deckDao().findDeck(deckId)?.practiceMode?.let(PracticeMode::valueOf) ?: PracticeMode.EN_TO_RU
 
     override suspend fun switchMode(deckId: String, mode: PracticeMode, confirmedSessionId: String?): Boolean =
-        database.withTransaction {
-            val active = sessions.active(deckId)
-            if (active?.sessionId != confirmedSessionId) return@withTransaction false
-            if (mode == mode(deckId)) return@withTransaction true
-            check(dao.setMode(deckId, mode.name) == 1)
-            if (active != null) {
-                sessions.save(active.copy(status = SessionStatus.ENDED.name, finishedAt = clock.millis()))
+        writeGuard.withLock {
+            database.withTransaction {
+                val active = sessions.active(deckId)
+                if (active?.sessionId != confirmedSessionId) return@withTransaction false
+                if (mode == mode(deckId)) return@withTransaction true
+                check(dao.setMode(deckId, mode.name) == 1)
+                if (active != null) {
+                    sessions.save(active.copy(status = SessionStatus.ENDED.name, finishedAt = clock.millis()))
+                }
+                sessions.clearUndo()
+                cachedPlan = null
+                true
             }
-            sessions.clearUndo()
-            cachedPlan = null
-            true
         }
 
     override suspend fun start(deckId: String): TrainingSession? = database.withTransaction {
@@ -153,6 +155,9 @@ internal class RoomTrainingRepository(
         sessions.active(deckId)?.sessionId,
     )
 
+    override suspend fun revealHint(slot: SlotIdentity): Boolean =
+        sessions.revealHint(slot.sessionId, slot.index, slot.cardId, slot.attempt) == 1
+
     override suspend fun submit(slot: SlotIdentity, answer: Answer): Boolean {
         writeGuard.awaitAcceptedWrites()
         return writeGuard.withLock {
@@ -227,6 +232,7 @@ internal class RoomTrainingRepository(
                     localDate = null,
                     undoSnapshot = null,
                     attempt = Math.incrementExact(current.attempt),
+                    hintRevealed = false,
                 ),
             )
             sessions.save(session.copy(status = SessionStatus.ACTIVE.name, nextSlot = slot.index, finishedAt = null))
@@ -271,6 +277,7 @@ internal class RoomTrainingRepository(
                     it.localDate?.let(LocalDate::parse),
                     it.attempt,
                     undoAvailable = it.undoSnapshot != null,
+                    hintRevealed = it.hintRevealed,
                 )
             },
             nextSlot,

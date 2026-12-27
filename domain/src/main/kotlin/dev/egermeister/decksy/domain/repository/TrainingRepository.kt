@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
+// The same repository owns the session snapshot and all mutations guarded by its slot identity.
+@Suppress("TooManyFunctions")
 interface TrainingRepository {
     /** Preview is advisory; start revalidates it if eligibility or due state changed. */
     suspend fun preview(deckId: String): List<PlannedCard>
@@ -36,6 +38,8 @@ interface TrainingRepository {
         combine(observeSession(sessionId), observeProgress(BUNDLED_DECK_ID)) { session, progress ->
             TrainingSnapshot(session, progress)
         }
+
+    suspend fun revealHint(slot: SlotIdentity): Boolean
 
     suspend fun submit(slot: SlotIdentity, answer: Answer): Boolean
 

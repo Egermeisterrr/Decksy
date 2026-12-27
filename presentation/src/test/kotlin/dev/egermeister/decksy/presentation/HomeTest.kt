@@ -171,6 +171,11 @@ class HomeTest {
         training.gate!!.complete(Unit)
         runCurrent()
         assertEquals(listOf("persisted-session"), effects)
+        model.onIntent(HomeIntent.Pause)
+        model.onIntent(HomeIntent.Refresh)
+        model.onIntent(HomeIntent.Select(PracticeMode.RU_TO_EN))
+        assertEquals("persisted-session", model.state.value.activeSessionId)
+        assertEquals(PracticeMode.RU_TO_EN, model.state.value.pendingMode)
         store.clear()
         val recreated = model()
         runCurrent()
@@ -252,6 +257,8 @@ class HomeTest {
         var starts = 0
 
         override fun observeProgress(deckId: String) = progress
+
+        override suspend fun revealHint(slot: SlotIdentity): Boolean = error("Unused")
 
         override suspend fun switchMode(deckId: String, mode: PracticeMode, confirmedSessionId: String?): Boolean {
             check(progress.value.activeSessionId == confirmedSessionId)

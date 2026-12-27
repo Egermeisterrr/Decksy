@@ -49,7 +49,7 @@ internal fun SessionReview(
             )
         }
         CardSpeech(identity, slot.content.term, false, { false }, speechFactory) { speak, unavailable ->
-            Flashcard(slot.content, back = true, enabled = false, flip = null) {
+            Flashcard(slot, back = true, enabled = false, flip = null) {
                 CardSpeaker(speak, enabled = true, unavailable = unavailable)
             }
         }

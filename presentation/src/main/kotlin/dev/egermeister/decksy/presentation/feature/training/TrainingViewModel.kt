@@ -42,6 +42,7 @@ internal class TrainingViewModel @Inject constructor(
                     mutableState.value = state.copy(back = !state.back)
                 }
             }
+            is TrainingIntent.RevealHint -> revealHint(intent.slot)
             is TrainingIntent.Submit -> submit(intent)
             is TrainingIntent.Undo -> changeUndo(intent.slot, restore = true)
             is TrainingIntent.DismissUndo -> changeUndo(intent.slot, restore = false)
@@ -62,6 +63,12 @@ internal class TrainingViewModel @Inject constructor(
         if (!eligible || saved.get<String>("spoken") == key) return false
         saved["spoken"] = key
         return true
+    }
+
+    private fun revealHint(slot: SlotIdentity) {
+        val state = mutableState.value
+        if (state.identity != slot || state.back || state.current?.hintRevealed == true) return
+        mutate { training.revealHint(slot) }
     }
 
     private fun submit(intent: TrainingIntent.Submit) {

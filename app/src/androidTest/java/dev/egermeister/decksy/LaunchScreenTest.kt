@@ -140,6 +140,14 @@ class LaunchScreenTest {
         compose.onNodeWithContentDescription("Pronounce English term").assertDoesNotExist()
         val reverse = checkNotNull(training.start(BUNDLED_DECK_ID))
         assertTrue(reverse.id != original.id)
+        compose.onNodeWithText("Hint").performScrollTo().performClick()
+        awaitText("_", substring = true)
+        compose.onNodeWithContentDescription("Close training").performScrollTo().performClick()
+        awaitText("Start 10 cards")
+        compose.onNodeWithText("Start 10 cards").performScrollTo().performClick()
+        awaitText("_", substring = true)
+        compose.onNodeWithText("Hint").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Pronounce English term").assertDoesNotExist()
         assertTrue(training.switchMode(BUNDLED_DECK_ID, PracticeMode.EN_TO_RU, reverse.id))
     }
 

@@ -435,6 +435,8 @@ class TrainingTest {
 
         override fun observeProgress(deckId: String) = progress
 
+        override suspend fun revealHint(slot: SlotIdentity): Boolean = error("Unused")
+
         override suspend fun switchMode(deckId: String, mode: PracticeMode, confirmedSessionId: String?) =
             error("Unused")
 

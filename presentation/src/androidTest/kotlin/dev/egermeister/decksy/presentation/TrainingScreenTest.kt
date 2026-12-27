@@ -207,6 +207,12 @@ class TrainingScreenTest {
                     ScreenColumn {
                         TrainingScreen(state.value, {
                             if (it is TrainingIntent.Flip) state.value = state.value.copy(back = !state.value.back)
+                            if (it is TrainingIntent.RevealHint) {
+                                val session = requireNotNull(state.value.session)
+                                state.value = state.value.copy(
+                                    session = session.copy(slots = listOf(slot.copy(hintRevealed = true))),
+                                )
+                            }
                         }, {}, {})
                     }
                 }
@@ -217,7 +223,7 @@ class TrainingScreenTest {
             compose.runOnIdle {
                 dark.value = theme
                 val session = requireNotNull(state.value.session)
-                state.value = state.value.copy(session = session.copy(id = mode), back = false)
+                state.value = state.value.copy(session = session.copy(id = mode, slots = listOf(slot)), back = false)
             }
             compose.mainClock.advanceTimeBy(1000)
             compose.onNodeWithText(card.reverseHint!!).assertExists()
