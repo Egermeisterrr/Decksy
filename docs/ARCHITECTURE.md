@@ -39,14 +39,14 @@ Own TextToSpeech at the training route via a lifecycle-aware adapter. Account fo
 
 | Table | Identity and relevant fields |
 |---|---|
-| Deck | deckId, contentVersion, sourceLanguage, targetLanguage, name |
-| Card | deckId + cardId, term, translation, example, highlight, partOfSpeech, level, ordinal, retired |
+| Deck | deckId, contentVersion, sourceLanguage, targetLanguage, name, practiceMode |
+| Card | deckId + cardId, term, translation, example, highlight, partOfSpeech, level, ordinal, retired, reverseHint |
 | CardProgress | deckId + cardId + direction, seenAt, excluded, reviewLevel, dueAt, lastSeenAt, lastRating |
 | StudySession | sessionId, deckId, direction, status, nextSlot, startedAt, finishedAt |
-| SessionSlot | sessionId + index, unique card per session, cardId, originallyNew, answer, answeredAt, localDate, undo snapshot, attempt revision |
+| SessionSlot | sessionId + index, unique card per session, cardId, direction, originallyNew, answer, answeredAt, localDate, undo snapshot, attempt revision |
 | StudyDay | localDate, goalSnapshot, creditedCount, reminder status |
 
-`level` on Card is editorial difficulty. `reviewLevel` is the separate internal repetition state. Only EN_TO_RU is active in v1. Instants use epoch milliseconds and local days use ISO dates. Keep schema migrations explicit and check in the [exported schemas](../data/schemas/). A goal snapshot in Room is independent of the current daily goal in Preferences DataStore. An entry created for a reminder can leave the goal unset until first credit. The snapshot write belongs to the training step.
+`level` on Card is editorial difficulty. `reviewLevel` is the separate internal repetition state. Schema v4 adds a nullable reverse hint and defaults both deck mode and slot direction to EN_TO_RU. The session direction stores the selected mode, including MIXED. Each slot stores only its actual direction. Mode changes and ending a confirmed active session commit together in Room. ENDED sessions retain their history and cannot be resumed or graded. Instants use epoch milliseconds and local days use ISO dates. Keep schema migrations explicit and check in the [exported schemas](../data/schemas/). A goal snapshot in Room is independent of the current daily goal in Preferences DataStore. An entry created for a reminder can leave the goal unset until first credit. The snapshot write belongs to the training step.
 
 ### Training write path
 
@@ -68,13 +68,14 @@ The training route owns TextToSpeech through TrainingSpeech using application co
 
 ## Content contract
 
-[Bundled JSON](../data/src/main/assets/decksy_everyday_english.json) · UTF-8 · schemaVersion 1 · version 1 · deckId `decksy.everyday-english.en-ru` · en-US → ru-RU. Read `cards` in array order. Each card contains seven strings.
+[Bundled JSON](../data/src/main/assets/decksy_everyday_english.json) · UTF-8 · schemaVersion 1 · version 2 · deckId `decksy.everyday-english.en-ru` · en-US → ru-RU. Read `cards` in array order. Each card contains seven required strings and an optional reverseHint.
 
 | Key | Rule |
 |---|---|
 | id | Stable UUID. Preserve on wording fixes. Never derive progress identity from position or display text. |
 | term | English lemma or short disambiguating phrase, used for speech |
 | translation | Russian display string with one sense, potentially multiple close equivalents |
+| reverseHint | Optional nonblank Russian context for recall, shown before flipping |
 | example | English sentence of 5–12 whitespace-separated words |
 | highlight | Exact substring occurring once, equal to term ignoring case |
 | partOfSpeech | verb 350, noun 303, adjective 197, adverb 100, phrasal_verb 50 |

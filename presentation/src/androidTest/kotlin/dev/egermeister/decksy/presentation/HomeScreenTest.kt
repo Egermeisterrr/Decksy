@@ -3,8 +3,11 @@ package dev.egermeister.decksy.presentation
 import android.graphics.Bitmap
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -12,9 +15,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.egermeister.decksy.domain.model.training.PlannedCard
+import dev.egermeister.decksy.domain.model.training.PracticeMode
 import dev.egermeister.decksy.presentation.designsystem.theme.DecksyTheme
 import dev.egermeister.decksy.presentation.feature.home.DeckImportError
 import dev.egermeister.decksy.presentation.feature.home.HomeDay
@@ -89,6 +95,32 @@ class HomeScreenTest {
         }
         assertEquals(6, intents.count { it == HomeIntent.Start })
         assertEquals(4, intents.count { it == HomeIntent.Refresh })
+    }
+
+    @Test fun practiceSelectionAndConfirmationActions() {
+        val state = mutableStateOf(sample(30).copy(mode = PracticeMode.RU_TO_EN))
+        val dark = mutableStateOf(false)
+        val intents = mutableListOf<HomeIntent>()
+        compose.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(400.dp, 800.dp))) {
+                DecksyTheme(dark.value) { HomeScreen(state.value, intents::add, {}) }
+            }
+        }
+        for (theme in listOf(false, true)) {
+            compose.runOnIdle { dark.value = theme }
+            compose.onNodeWithText("Start 10 cards").performScrollTo()
+            compose.onNodeWithText("RU → EN").assertIsSelected()
+            compose.onNodeWithText("7 reviews · 3 new").assertExists()
+            screenshot("practice-home-${if (theme) "dark" else "light"}.png")
+        }
+        compose.onNodeWithText("Mixed").performClick()
+        assertEquals(HomeIntent.Select(PracticeMode.MIXED), intents.last())
+        compose.runOnIdle { state.value = state.value.copy(pendingMode = PracticeMode.MIXED) }
+        compose.onNodeWithText("Switch practice mode?").assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals(HomeIntent.CancelSwitch, intents.last())
+        compose.onNodeWithText("Switch").performClick()
+        assertEquals(HomeIntent.ConfirmSwitch, intents.last())
     }
 
     private fun sample(count: Int): HomeState {

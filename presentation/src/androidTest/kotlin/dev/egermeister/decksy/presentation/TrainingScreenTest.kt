@@ -37,6 +37,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.egermeister.decksy.domain.model.deck.DeckCard
 import dev.egermeister.decksy.domain.model.training.Answer
+import dev.egermeister.decksy.domain.model.training.Direction
 import dev.egermeister.decksy.domain.model.training.GoalOutcome
 import dev.egermeister.decksy.domain.model.training.PlannedCard
 import dev.egermeister.decksy.domain.model.training.SessionResults
@@ -187,6 +188,57 @@ class TrainingScreenTest {
         }
         compose.runOnIdle { summary.value = summary.value.copy(answers = answers + (Answer.AGAIN to 0)) }
         compose.onNodeWithText("Again").assertHasNoClickAction()
+    }
+
+    @Test fun reverseFrontHidesEnglishAndKeepsHintThroughFlips() {
+        val dark = mutableStateOf(false)
+        val card = DeckCard(
+            "id",
+            "introduce",
+            "представлять",
+            "Let me introduce my friend Sam.",
+            "introduce",
+            "verb",
+            "B1",
+            "друга при знакомстве",
+        )
+        val slot = TrainingSlot(PlannedCard("id", true, Direction.RU_TO_EN), card, null, null, null, 0)
+        val state = mutableStateOf(sample().copy(session = TrainingSession("id", "deck", listOf(slot), 0)))
+        compose.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(400.dp, 800.dp))) {
+                DecksyTheme(dark.value) {
+                    ScreenColumn {
+                        TrainingScreen(state.value, {
+                            if (it is TrainingIntent.Flip) state.value = state.value.copy(back = !state.value.back)
+                        }, {}, {})
+                    }
+                }
+            }
+        }
+        for (theme in listOf(false, true)) {
+            val mode = if (theme) "dark" else "light"
+            compose.runOnIdle {
+                dark.value = theme
+                val session = requireNotNull(state.value.session)
+                state.value = state.value.copy(session = session.copy(id = mode), back = false)
+            }
+            compose.mainClock.advanceTimeBy(1000)
+            compose.onNodeWithText(card.reverseHint!!).assertExists()
+            compose.onNodeWithText(card.term, useUnmergedTree = true).assertDoesNotExist()
+            compose.onNodeWithText(card.example, useUnmergedTree = true).assertDoesNotExist()
+            compose.onNodeWithContentDescription("Pronounce English term").assertDoesNotExist()
+            screenshot("practice-$mode-front.png")
+            compose.onNodeWithText("Hint").performClick()
+            compose.onNodeWithText("i _ _ _ _ _ _ _ _").assertExists()
+            screenshot("practice-$mode-hint.png")
+            compose.onNodeWithText("Tap to flip").performClick()
+            compose.onNodeWithText(card.example).assertExists()
+            compose.onNodeWithContentDescription("Pronounce English term").assertIsEnabled()
+            compose.onNodeWithText("Got it").assertIsEnabled()
+            screenshot("practice-$mode-back.png")
+            compose.onNodeWithText(card.term).performClick()
+            compose.onNodeWithText("i _ _ _ _ _ _ _ _").assertExists()
+        }
     }
 
     private fun sample(): TrainingState {

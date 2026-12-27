@@ -7,4 +7,5 @@ import dev.egermeister.decksy.domain.model.deck.DeckCard
 
 internal fun DeckEntity.toDomain() = Deck(deckId, contentVersion, name, sourceLanguage, targetLanguage)
 
-internal fun CardEntity.toDomain() = DeckCard(cardId, term, translation, example, highlight, partOfSpeech, level)
+internal fun CardEntity.toDomain() =
+    DeckCard(cardId, term, translation, example, highlight, partOfSpeech, level, reverseHint)

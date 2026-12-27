@@ -13,6 +13,7 @@ import dev.egermeister.decksy.domain.model.settings.AppTheme
 import dev.egermeister.decksy.domain.model.settings.StudySettings
 import dev.egermeister.decksy.domain.model.training.Answer
 import dev.egermeister.decksy.domain.model.training.PlannedCard
+import dev.egermeister.decksy.domain.model.training.PracticeMode
 import dev.egermeister.decksy.domain.model.training.SlotIdentity
 import dev.egermeister.decksy.domain.model.training.StudyDay
 import dev.egermeister.decksy.domain.model.training.StudyProgress
@@ -267,6 +268,9 @@ class ReminderSchedulerTest {
                 override suspend fun dismissUndo(slot: SlotIdentity) = false
 
                 override fun observeProgress(deckId: String) = progress
+
+                override suspend fun switchMode(deckId: String, mode: PracticeMode, confirmedSessionId: String?) =
+                    error("Unused")
 
                 override suspend fun preview(deckId: String): List<PlannedCard> {
                     beforePreview()

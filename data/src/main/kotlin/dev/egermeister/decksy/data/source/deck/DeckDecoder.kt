@@ -58,6 +58,7 @@ internal object DeckDecoder {
     private fun validateCard(card: CardDocument, ordinal: Int) {
         require(UUID.fromString(card.id).toString() == card.id) { "Invalid UUID at ordinal $ordinal" }
         require(card.term.isNotBlank() && card.translation.isNotBlank()) { "Missing text at ordinal $ordinal" }
+        require(card.reverseHint?.isNotBlank() != false) { "Empty reverse hint at ordinal $ordinal" }
         require(card.partOfSpeech in initialPartsOfSpeech && card.level in initialLevels) {
             "Invalid classification at ordinal $ordinal"
         }

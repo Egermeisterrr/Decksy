@@ -12,7 +12,18 @@ internal data class CardDocument(
     val highlight: String,
     val partOfSpeech: String,
     val level: String,
+    val reverseHint: String? = null,
 ) {
-    fun toEntity(deckId: String, ordinal: Int): CardEntity =
-        CardEntity(deckId, id, term, translation, example, highlight, partOfSpeech, level, ordinal)
+    fun toEntity(deckId: String, ordinal: Int): CardEntity = CardEntity(
+        deckId,
+        id,
+        term,
+        translation,
+        example,
+        highlight,
+        partOfSpeech,
+        level,
+        ordinal,
+        reverseHint = reverseHint,
+    )
 }

@@ -21,7 +21,8 @@ internal interface SessionDao {
     @Query(
         """
         SELECT * FROM study_sessions
-        WHERE deckId = :deckId AND direction = 'EN_TO_RU' AND status = 'ACTIVE'
+        WHERE deckId = :deckId AND status = 'ACTIVE'
+        AND direction = (SELECT practiceMode FROM decks WHERE deckId = :deckId)
         ORDER BY startedAt, sessionId LIMIT 1
         """,
     )

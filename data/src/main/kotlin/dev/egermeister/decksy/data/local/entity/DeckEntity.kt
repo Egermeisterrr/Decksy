@@ -1,5 +1,6 @@
 package dev.egermeister.decksy.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -10,4 +11,5 @@ internal data class DeckEntity(
     val name: String,
     val sourceLanguage: String,
     val targetLanguage: String,
+    @ColumnInfo(defaultValue = "EN_TO_RU") val practiceMode: String = "EN_TO_RU",
 )

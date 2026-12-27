@@ -31,6 +31,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.egermeister.decksy.domain.model.training.Answer
+import dev.egermeister.decksy.domain.model.training.Direction
 import dev.egermeister.decksy.domain.model.training.SlotIdentity
 import dev.egermeister.decksy.presentation.R
 import dev.egermeister.decksy.presentation.designsystem.PrimaryButton
@@ -131,9 +132,10 @@ internal fun TrainingSpeechContent(
     exit: () -> Unit,
     speechFactory: SpeechFactory = AndroidSpeechFactory,
 ) {
+    val visible = state.current?.takeIf { state.back || it.card.direction == Direction.EN_TO_RU }
     CardSpeech(
-        state.identity,
-        state.current?.content?.term,
+        state.identity?.takeIf { visible != null },
+        visible?.content?.term,
         state.autoPronunciation,
         claimAutoplay,
         speechFactory,

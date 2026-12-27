@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "deckId": "decksy.everyday-english.en-ru",
-  "version": 1,
+  "version": 2,
   "name": "Everyday English",
   "sourceLanguage": "en-US",
   "targetLanguage": "ru-RU",
@@ -405,6 +405,7 @@
     {
       "id": "eb44890f-ceec-55b4-ba46-1e41d0273c10",
       "term": "convenient",
+      "reverseHint": "о времени встречи",
       "translation": "удобный",
       "example": "Is tomorrow morning convenient for you?",
       "highlight": "convenient",
@@ -450,6 +451,7 @@
     {
       "id": "765ff5d9-f9ac-58ff-81eb-212f06c1757a",
       "term": "goal",
+      "reverseHint": "то, чего хочется достичь",
       "translation": "цель",
       "example": "My goal is to speak fluently.",
       "highlight": "goal",
@@ -612,6 +614,7 @@
     {
       "id": "f69622de-a59d-591e-94ad-19d451165843",
       "term": "accurate",
+      "reverseHint": "о достоверности информации",
       "translation": "точный",
       "example": "How accurate is this information?",
       "highlight": "accurate",
@@ -729,6 +732,7 @@
     {
       "id": "7dd50034-4a90-5dd5-b542-251a5d7f7d24",
       "term": "additional",
+      "reverseHint": "о сборах сверх основной суммы",
       "translation": "дополнительный",
       "example": "Are there any additional charges?",
       "highlight": "additional",
@@ -819,6 +823,7 @@
     {
       "id": "cbec7b75-8c73-5c80-ab71-a21dc699c884",
       "term": "introduce",
+      "reverseHint": "друга при знакомстве",
       "translation": "представлять",
       "example": "Let me introduce my friend Sam.",
       "highlight": "introduce",
@@ -900,6 +905,7 @@
     {
       "id": "9a9fa40a-63f8-5fc6-a6ba-ce297faca901",
       "term": "anymore",
+      "reverseHint": "в отрицании о том, что прекратилось",
       "translation": "больше, уже",
       "example": "He doesn't work here anymore.",
       "highlight": "anymore",
@@ -1008,6 +1014,7 @@
     {
       "id": "6c7eaa09-608a-5925-a283-a27050a32c40",
       "term": "admit",
+      "reverseHint": "свою неправоту",
       "translation": "признавать",
       "example": "I have to admit I was wrong.",
       "highlight": "admit",
@@ -1296,6 +1303,7 @@
     {
       "id": "bee90982-fb49-5f74-9836-4a748bafd28a",
       "term": "precise",
+      "reverseHint": "об измерениях",
       "translation": "точный",
       "example": "We need more precise measurements.",
       "highlight": "precise",
@@ -1323,6 +1331,7 @@
     {
       "id": "bfbf28af-28e0-58b8-98cd-1983df78e797",
       "term": "brave",
+      "reverseHint": "о решении, требующем мужества",
       "translation": "смелый",
       "example": "That was a brave decision.",
       "highlight": "brave",
@@ -1422,6 +1431,7 @@
     {
       "id": "934fe9c4-dcaa-5aea-b78b-78872aadc5df",
       "term": "appeal to",
+      "reverseHint": "нравиться кому-то",
       "translation": "привлекать",
       "example": "Does this idea appeal to you?",
       "highlight": "appeal to",
@@ -1440,6 +1450,7 @@
     {
       "id": "8c58e377-ace6-5320-bd13-53c9fda9effb",
       "term": "gather",
+      "reverseHint": "информацию для исследования",
       "translation": "собирать",
       "example": "Let's gather more information first.",
       "highlight": "gather",
@@ -1584,6 +1595,7 @@
     {
       "id": "06056563-9f4a-50fb-8cac-0e72a6e65ac0",
       "term": "obligation",
+      "reverseHint": "то, что вы обязаны сделать",
       "translation": "обязательство",
       "example": "You're under no obligation to buy.",
       "highlight": "obligation",
@@ -1602,6 +1614,7 @@
     {
       "id": "8993f4be-1b92-57c8-842f-9643d446b90b",
       "term": "effective",
+      "reverseHint": "дающий нужный результат",
       "translation": "эффективный",
       "example": "This is an effective way to practice.",
       "highlight": "effective",
@@ -1620,6 +1633,7 @@
     {
       "id": "54e73e50-e5be-56f7-9080-cee643b037a4",
       "term": "relevant",
+      "reverseHint": "о связи с темой обсуждения",
       "translation": "уместный, относящийся к делу",
       "example": "Is this information still relevant?",
       "highlight": "relevant",
@@ -1791,6 +1805,7 @@
     {
       "id": "0b577cfb-591d-5e15-9607-54ab69d120de",
       "term": "grow up",
+      "reverseHint": "о детстве и взрослении",
       "translation": "расти, взрослеть",
       "example": "Where did you grow up exactly?",
       "highlight": "grow up",
@@ -1809,6 +1824,7 @@
     {
       "id": "4bc5d122-7431-55d9-8159-36c49ba96510",
       "term": "bold",
+      "reverseHint": "о дерзком шаге",
       "translation": "смелый",
       "example": "That's a bold move for a beginner.",
       "highlight": "bold",
@@ -2196,6 +2212,7 @@
     {
       "id": "d23b85b3-8de7-5f92-b7e6-1d02fab7c19f",
       "term": "extra",
+      "reverseHint": "ещё одно одеяло",
       "translation": "дополнительный",
       "example": "Can we get an extra blanket?",
       "highlight": "extra",
@@ -2223,6 +2240,7 @@
     {
       "id": "6079e560-eb7e-5888-910f-20635672d533",
       "term": "persuade",
+      "reverseHint": "уговаривать присоединиться",
       "translation": "убеждать",
       "example": "Can you persuade him to join us?",
       "highlight": "persuade",
@@ -2304,6 +2322,7 @@
     {
       "id": "93b22808-f953-5f97-a964-b29dded2fc3f",
       "term": "accomplish",
+      "reverseHint": "успешно завершать задачу",
       "translation": "выполнять",
       "example": "What can we accomplish in one week?",
       "highlight": "accomplish",
@@ -2403,6 +2422,7 @@
     {
       "id": "2d40790b-5987-5e93-8cc3-01d481dd0a05",
       "term": "already",
+      "reverseHint": "о том, что успело произойти",
       "translation": "уже",
       "example": "I've already seen this movie.",
       "highlight": "already",
@@ -2430,6 +2450,7 @@
     {
       "id": "d931414c-7cf2-5d4c-a16c-f3a521777acb",
       "term": "increase",
+      "reverseHint": "объём продаж",
       "translation": "повышать",
       "example": "We need to increase our sales.",
       "highlight": "increase",
@@ -2457,6 +2478,7 @@
     {
       "id": "1853a21f-c2fd-5f6f-b2b0-1180ff4844ea",
       "term": "postpone",
+      "reverseHint": "переносить встречу на другой день",
       "translation": "откладывать",
       "example": "Can we postpone the meeting until Monday?",
       "highlight": "postpone",
@@ -2529,6 +2551,7 @@
     {
       "id": "412f366a-2a2d-5f1d-960f-716f117723d6",
       "term": "reach",
+      "reverseHint": "побережья к полудню",
       "translation": "достигать",
       "example": "We should reach the coast by noon.",
       "highlight": "reach",
@@ -2601,6 +2624,7 @@
     {
       "id": "450c0938-df04-52d7-8c8a-f3186028dcd5",
       "term": "carry out",
+      "reverseHint": "проводить испытания",
       "translation": "выполнять",
       "example": "We need to carry out some tests.",
       "highlight": "carry out",
@@ -2619,6 +2643,7 @@
     {
       "id": "6e4b83a8-5762-5e78-a707-887dbe4fe50d",
       "term": "convince",
+      "reverseHint": "в правоте доводов",
       "translation": "убеждать",
       "example": "How did you convince him to stay?",
       "highlight": "convince",
@@ -2673,6 +2698,7 @@
     {
       "id": "b4ed23f8-2a70-5f45-9af6-fc38f0a184d9",
       "term": "helpful",
+      "reverseHint": "о совете, который помог",
       "translation": "полезный",
       "example": "Your suggestions were really helpful.",
       "highlight": "helpful",
@@ -2682,6 +2708,7 @@
     {
       "id": "d80e66a3-dd53-5c50-9533-344e4ceec330",
       "term": "evaluate",
+      "reverseHint": "прогресс в учёбе",
       "translation": "оценивать",
       "example": "How do you evaluate your progress?",
       "highlight": "evaluate",
@@ -2880,6 +2907,7 @@
     {
       "id": "c4d3dfa7-4703-52c8-973e-9e52703a8299",
       "term": "grow",
+      "reverseHint": "о росте детей",
       "translation": "расти",
       "example": "Kids grow so fast these days.",
       "highlight": "grow",
@@ -2988,6 +3016,7 @@
     {
       "id": "21c2783d-1f73-552b-89ca-1fb6def81ed0",
       "term": "obstacle",
+      "reverseHint": "на пути к цели",
       "translation": "препятствие",
       "example": "Money was the biggest obstacle.",
       "highlight": "obstacle",
@@ -3006,6 +3035,7 @@
     {
       "id": "5e0facbc-064b-5167-909d-fa65699ddca8",
       "term": "discover",
+      "reverseHint": "находить что-то ранее неизвестное",
       "translation": "обнаруживать",
       "example": "What did you discover there?",
       "highlight": "discover",
@@ -3123,6 +3153,7 @@
     {
       "id": "b680a886-473f-55bb-811f-eb118ccce1d2",
       "term": "propose",
+      "reverseHint": "изменения для обсуждения",
       "translation": "предлагать",
       "example": "What changes would you propose?",
       "highlight": "propose",
@@ -3195,6 +3226,7 @@
     {
       "id": "2deb1b57-e0f9-5d47-bf0f-cd6563cb9be3",
       "term": "receive",
+      "reverseHint": "сообщение от друга",
       "translation": "получать",
       "example": "Did you receive my message?",
       "highlight": "receive",
@@ -3312,6 +3344,7 @@
     {
       "id": "fe0c68f7-e160-57ce-95bd-1d7946013e27",
       "term": "influence",
+      "reverseHint": "чьи-то решения или взгляды",
       "translation": "влиять на",
       "example": "Friends can influence your decisions.",
       "highlight": "influence",
@@ -3330,6 +3363,7 @@
     {
       "id": "d834e9ea-84bd-58af-9296-826a76e9a7cb",
       "term": "reason",
+      "reverseHint": "мотив ухода",
       "translation": "причина",
       "example": "What's your main reason for leaving?",
       "highlight": "reason",
@@ -3582,6 +3616,7 @@
     {
       "id": "cdd75cd7-4b36-5953-b498-7417c516021e",
       "term": "boost",
+      "reverseHint": "настроение или уверенность",
       "translation": "повышать",
       "example": "A short walk can boost your mood.",
       "highlight": "boost",
@@ -3600,6 +3635,7 @@
     {
       "id": "c2250f42-eb24-59d4-a074-fe9bb0203586",
       "term": "affect",
+      "reverseHint": "ход событий или планы",
       "translation": "влиять на",
       "example": "How will this affect our plans?",
       "highlight": "affect",
@@ -3735,6 +3771,7 @@
     {
       "id": "21b4e233-1f94-555b-bb28-658a275fddea",
       "term": "decide",
+      "reverseHint": "делать выбор",
       "translation": "решать",
       "example": "We need to decide by Friday.",
       "highlight": "decide",
@@ -3825,6 +3862,7 @@
     {
       "id": "62f7c0ab-0f13-5086-9247-ae30f506c20f",
       "term": "useful",
+      "reverseHint": "о практичном совете",
       "translation": "полезный",
       "example": "That's a really useful tip.",
       "highlight": "useful",
@@ -3951,6 +3989,7 @@
     {
       "id": "b333e7c7-b1f6-50ac-b22e-99ea5ae1ccf9",
       "term": "serve",
+      "reverseHint": "завтрак в кафе",
       "translation": "подавать",
       "example": "Do they serve breakfast all day?",
       "highlight": "serve",
@@ -4005,6 +4044,7 @@
     {
       "id": "4ac8720f-fd13-51fd-97c3-5cf786c9e5f0",
       "term": "install",
+      "reverseHint": "приложение на телефон",
       "translation": "устанавливать",
       "example": "How do I install this app?",
       "highlight": "install",
@@ -4014,6 +4054,7 @@
     {
       "id": "f311e92e-8d30-5442-b030-641021923531",
       "term": "grant",
+      "reverseHint": "право доступа",
       "translation": "предоставлять",
       "example": "Who can grant access to this folder?",
       "highlight": "grant",
@@ -4023,6 +4064,7 @@
     {
       "id": "18c069ef-aa89-5f2a-9d48-793370793e87",
       "term": "obtain",
+      "reverseHint": "разрешение после подачи документов",
       "translation": "получать",
       "example": "Where can I obtain a permit?",
       "highlight": "obtain",
@@ -4059,6 +4101,7 @@
     {
       "id": "f3d72d7f-a050-549a-bb6f-b1cb66225580",
       "term": "put off",
+      "reverseHint": "тянуть с принятием решения",
       "translation": "откладывать",
       "example": "Don't put off making important decisions.",
       "highlight": "put off",
@@ -4176,6 +4219,7 @@
     {
       "id": "35c8df99-bd97-5bdc-8b9c-1b1095180b5d",
       "term": "attract",
+      "reverseHint": "новых клиентов",
       "translation": "привлекать",
       "example": "How can we attract new customers?",
       "highlight": "attract",
@@ -4212,6 +4256,7 @@
     {
       "id": "af878f71-7d6a-5f98-ba0f-3d62cd6ca050",
       "term": "attachment",
+      "reverseHint": "файл в письме",
       "translation": "вложение",
       "example": "I can't open the email attachment.",
       "highlight": "attachment",
@@ -4284,6 +4329,7 @@
     {
       "id": "27334ba1-4135-5b8d-8f28-229da2b5b7c7",
       "term": "stable",
+      "reverseHint": "об интернет-соединении без перебоев",
       "translation": "стабильный",
       "example": "Our internet connection is finally stable.",
       "highlight": "stable",
@@ -4716,6 +4762,7 @@
     {
       "id": "bd14294c-3c08-5f47-ac27-7ee1e15bc3ea",
       "term": "seek",
+      "reverseHint": "обращаться за советом",
       "translation": "искать",
       "example": "Don't hesitate to seek professional advice.",
       "highlight": "seek",
@@ -4752,6 +4799,7 @@
     {
       "id": "b288f6a5-3ee0-546a-833e-42eef14a13ae",
       "term": "ready",
+      "reverseHint": "к отъезду, всё собрано",
       "translation": "готовый",
       "example": "Are you ready to leave?",
       "highlight": "ready",
@@ -4797,6 +4845,7 @@
     {
       "id": "a052d257-6209-5314-a2a6-8fca50b0155e",
       "term": "resolve",
+      "reverseHint": "конфликт между сторонами",
       "translation": "разрешать",
       "example": "We need to resolve this conflict.",
       "highlight": "resolve",
@@ -4860,6 +4909,7 @@
     {
       "id": "397d4fd3-eed2-53ae-be4b-97c46cc52c19",
       "term": "look for",
+      "reverseHint": "потерянные ключи",
       "translation": "искать",
       "example": "Can you help me look for my keys?",
       "highlight": "look for",
@@ -4923,6 +4973,7 @@
     {
       "id": "5b5d31db-0770-5d89-a0fe-cbe9ec2354e3",
       "term": "involve",
+      "reverseHint": "о работе, требующей поездок",
       "translation": "предполагать, включать",
       "example": "Does the job involve much travel?",
       "highlight": "involve",
@@ -4941,6 +4992,7 @@
     {
       "id": "c4469c5c-7919-5de5-aa07-2ed3790d1c49",
       "term": "comfortable",
+      "reverseHint": "об обуви",
       "translation": "удобный, комфортный",
       "example": "These shoes are surprisingly comfortable.",
       "highlight": "comfortable",
@@ -5049,6 +5101,7 @@
     {
       "id": "3578176b-6ea3-5a2b-b736-accdaaaa82c0",
       "term": "imagine",
+      "reverseHint": "себе жизнь за границей",
       "translation": "представлять",
       "example": "Can you imagine living abroad?",
       "highlight": "imagine",
@@ -5094,6 +5147,7 @@
     {
       "id": "5349993e-5e36-534d-a5fd-7971a45e02d7",
       "term": "support",
+      "reverseHint": "решение друга",
       "translation": "поддерживать",
       "example": "My friends support my decision.",
       "highlight": "support",
@@ -5256,6 +5310,7 @@
     {
       "id": "f469c01c-9713-5427-b743-fc76256c8dd6",
       "term": "permanently",
+      "reverseHint": "о закрытии магазина без планов открыться",
       "translation": "навсегда",
       "example": "The store closed permanently last spring.",
       "highlight": "permanently",
@@ -5346,6 +5401,7 @@
     {
       "id": "c051ba99-0e81-5f76-8358-db5aba3f8805",
       "term": "submit",
+      "reverseHint": "заявку на рассмотрение",
       "translation": "подавать",
       "example": "Please submit your application by Friday.",
       "highlight": "submit",
@@ -5382,6 +5438,7 @@
     {
       "id": "b8ad58d7-ed05-50d0-a685-6151a06cc684",
       "term": "investment",
+      "reverseHint": "денег в будущее",
       "translation": "вложение",
       "example": "A good mattress is a worthwhile investment.",
       "highlight": "investment",
@@ -5391,6 +5448,7 @@
     {
       "id": "f5c6e76c-c844-5caf-92f4-7c6b8b731730",
       "term": "setback",
+      "reverseHint": "временная задержка на пути к цели",
       "translation": "неудача, препятствие",
       "example": "Losing our funding was a major setback.",
       "highlight": "setback",
@@ -5490,6 +5548,7 @@
     {
       "id": "bf177d78-9753-55f6-8b86-ae04130bed3e",
       "term": "barrier",
+      "reverseHint": "языковой барьер",
       "translation": "препятствие",
       "example": "Language can be a barrier to employment.",
       "highlight": "barrier",
@@ -5733,6 +5792,7 @@
     {
       "id": "bc3dfa43-d3a5-530c-8169-f89c19306211",
       "term": "complex",
+      "reverseHint": "состоящий из многих взаимосвязанных частей",
       "translation": "сложный",
       "example": "This is a complex legal issue.",
       "highlight": "complex",
@@ -5868,6 +5928,7 @@
     {
       "id": "8f67ef7c-4340-53fd-8e8d-918d495ff8f5",
       "term": "failure",
+      "reverseHint": "провал попытки",
       "translation": "неудача",
       "example": "Don't let one failure stop you.",
       "highlight": "failure",
@@ -5886,6 +5947,7 @@
     {
       "id": "a8de79af-a27c-5030-ae8a-07e42bbf8e61",
       "term": "complicated",
+      "reverseHint": "запутанный, трудный для понимания",
       "translation": "сложный",
       "example": "It's more complicated than I expected.",
       "highlight": "complicated",
@@ -5922,6 +5984,7 @@
     {
       "id": "d5404454-48f5-50cd-b1f5-7eef5a0ca49f",
       "term": "appropriate",
+      "reverseHint": "об одежде для работы",
       "translation": "уместный",
       "example": "Is this outfit appropriate for work?",
       "highlight": "appropriate",
@@ -6039,6 +6102,7 @@
     {
       "id": "8d81b1cd-7689-5334-a91d-6e5b7ed30788",
       "term": "forever",
+      "reverseHint": "о желании помнить этот момент вечно",
       "translation": "навсегда",
       "example": "I want to remember this moment forever.",
       "highlight": "forever",
@@ -6147,6 +6211,7 @@
     {
       "id": "c425fd28-4ade-5063-a9ff-b2713b0ad2da",
       "term": "allow",
+      "reverseHint": "давать разрешение",
       "translation": "разрешать",
       "example": "They don't allow pets inside.",
       "highlight": "allow",
@@ -6489,6 +6554,7 @@
     {
       "id": "96b5ec52-3b06-5010-8ec6-26c845e547dc",
       "term": "commitment",
+      "reverseHint": "добровольно взятое на себя",
       "translation": "обязательство",
       "example": "Buying a house is a big financial commitment.",
       "highlight": "commitment",
@@ -6678,6 +6744,7 @@
     {
       "id": "2355d2ae-d474-52ca-bdad-ceb3e6147057",
       "term": "assess",
+      "reverseHint": "риски перед решением",
       "translation": "оценивать",
       "example": "We need to assess the risks.",
       "highlight": "assess",
@@ -7083,6 +7150,7 @@
     {
       "id": "9deb8d02-a5c1-52a8-b30e-0ecdce682e9a",
       "term": "achieve",
+      "reverseHint": "поставленной цели",
       "translation": "достигать, добиваться",
       "example": "What do you hope to achieve this year?",
       "highlight": "achieve",
@@ -7137,6 +7205,7 @@
     {
       "id": "56383db1-d581-5b1b-989f-6c4ec70a4e28",
       "term": "suggest",
+      "reverseHint": "идею в разговоре",
       "translation": "предлагать",
       "example": "What do you suggest we do?",
       "highlight": "suggest",
@@ -7227,6 +7296,7 @@
     {
       "id": "308bc894-9e4c-5a09-80d4-520e8e9bd37a",
       "term": "maintain",
+      "reverseHint": "здоровый распорядок дня",
       "translation": "поддерживать",
       "example": "How do you maintain a healthy routine?",
       "highlight": "maintain",
@@ -7335,6 +7405,7 @@
     {
       "id": "26fb5c20-e5a8-5242-9136-03408c749599",
       "term": "solve",
+      "reverseHint": "задачу или проблему",
       "translation": "решать",
       "example": "We can solve this problem together.",
       "highlight": "solve",
@@ -7380,6 +7451,7 @@
     {
       "id": "9893797f-eab2-5a6f-b820-41551aadcb8d",
       "term": "include",
+      "reverseHint": "в стоимость проживания",
       "translation": "включать",
       "example": "Does the price include breakfast?",
       "highlight": "include",
@@ -7434,6 +7506,7 @@
     {
       "id": "a5e7b66f-a5fa-5825-bfc8-dad8d16cc1e6",
       "term": "provide",
+      "reverseHint": "обучение для новичков",
       "translation": "предоставлять",
       "example": "Do you provide training for beginners?",
       "highlight": "provide",
@@ -7479,6 +7552,7 @@
     {
       "id": "b79b223e-b452-5eec-946f-9213fdd248ff",
       "term": "assume",
+      "reverseHint": "считать верным без доказательств",
       "translation": "предполагать",
       "example": "I assume you've already met each other.",
       "highlight": "assume",
@@ -7560,6 +7634,7 @@
     {
       "id": "ad9509d5-3867-5073-93f0-37a9161ccb3a",
       "term": "detect",
+      "reverseHint": "утечку с помощью прибора",
       "translation": "обнаруживать",
       "example": "This device can detect small leaks.",
       "highlight": "detect",
@@ -7857,6 +7932,7 @@
     {
       "id": "410d5f9c-6821-5489-b6c8-62f64c700b72",
       "term": "spot",
+      "reverseHint": "различие на картинке",
       "translation": "замечать",
       "example": "Can you spot the difference?",
       "highlight": "spot",
@@ -7929,6 +8005,7 @@
     {
       "id": "e6a36094-c141-5a4b-88e8-850ca81c525d",
       "term": "consistent",
+      "reverseHint": "о повторяемости результатов",
       "translation": "стабильный",
       "example": "We're finally getting consistent results.",
       "highlight": "consistent",
@@ -7938,6 +8015,7 @@
     {
       "id": "c4887cb5-da8d-5dfd-a98c-9565b8bec41d",
       "term": "purpose",
+      "reverseHint": "то, ради чего устроили встречу",
       "translation": "цель",
       "example": "What's the purpose of this meeting?",
       "highlight": "purpose",
@@ -8136,6 +8214,7 @@
     {
       "id": "578f207c-8186-50d5-9a6a-2dc21225297a",
       "term": "notice",
+      "reverseHint": "что-то необычное",
       "translation": "замечать",
       "example": "Did you notice anything unusual?",
       "highlight": "notice",
@@ -8235,6 +8314,7 @@
     {
       "id": "a5b3f8fb-0216-50e8-b05b-9cdab31a1c4a",
       "term": "cause",
+      "reverseHint": "источник пожара",
       "translation": "причина",
       "example": "What was the cause of the fire?",
       "highlight": "cause",
@@ -8433,6 +8513,7 @@
     {
       "id": "6dd0e0d8-6d83-56f5-99b1-185ae8b8089e",
       "term": "collect",
+      "reverseHint": "старые монеты",
       "translation": "собирать",
       "example": "I used to collect old coins.",
       "highlight": "collect",
@@ -8505,6 +8586,7 @@
     {
       "id": "11331746-9db8-57e0-8e92-c9e179bafd1a",
       "term": "acknowledge",
+      "reverseHint": "открыто подтверждать факт ошибки",
       "translation": "признавать",
       "example": "He refused to acknowledge his mistake.",
       "highlight": "acknowledge",
@@ -8568,6 +8650,7 @@
     {
       "id": "ad1922b4-c8f8-5f23-b28e-b539d7818da0",
       "term": "establish",
+      "reverseHint": "основные правила",
       "translation": "устанавливать",
       "example": "Let's establish some ground rules.",
       "highlight": "establish",
@@ -8622,6 +8705,7 @@
     {
       "id": "3c729392-5f54-5be2-a6aa-f9773ce59a48",
       "term": "willing",
+      "reverseHint": "согласный переехать",
       "translation": "готовый",
       "example": "Are you willing to move abroad?",
       "highlight": "willing",
@@ -8982,6 +9066,7 @@
     {
       "id": "d1493ad9-e2f7-51ae-8aa1-d82cc9ce6ce1",
       "term": "efficient",
+      "reverseHint": "с малым расходом ресурсов",
       "translation": "эффективный, экономичный",
       "example": "This engine is more efficient than ours.",
       "highlight": "efficient",

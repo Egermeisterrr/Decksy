@@ -5,6 +5,7 @@ import dev.egermeister.decksy.domain.learning.streak
 import dev.egermeister.decksy.domain.model.training.Answer
 import dev.egermeister.decksy.domain.model.training.Candidate
 import dev.egermeister.decksy.domain.model.training.CardProgress
+import dev.egermeister.decksy.domain.model.training.Direction
 import dev.egermeister.decksy.domain.model.training.StudyDay
 import java.time.Duration
 import java.time.Instant
@@ -18,6 +19,24 @@ import org.junit.Test
 class LearningEngineTest {
     private val now = Instant.parse("2026-01-01T09:00:00Z")
     private val intervals = listOf(300L, 14400L, 86400L, 259200L, 432000L, 864000L, 1814400L, 3888000L)
+
+    @Test
+    fun mixedBalancesOverlappingIdsReservesNewAndFillsShortages() {
+        val forward = (0..11).map { review("$it", now, Answer.HARD) }
+        for (available in 0..10) {
+            val reverse = forward.take(available).map { it.copy(direction = Direction.RU_TO_EN, progress = null) }
+            val plan = LearningEngine.plan(forward + reverse, now, Random(5))
+            assertEquals(10, plan.map { it.cardId }.distinct().size)
+            assertEquals(minOf(5, available), plan.count { it.direction == Direction.RU_TO_EN })
+            assertEquals(minOf(5, available), plan.count { it.originallyNew })
+        }
+        val both = forward + forward.map { it.copy(direction = Direction.RU_TO_EN) }
+        val fresh = (1..10).map { Candidate("new$it", it) }
+        val plan = LearningEngine.select(both + fresh, now)
+        assertEquals(3, plan.count { it.originallyNew })
+        assertEquals(5, plan.count { it.direction == Direction.RU_TO_EN })
+        assertEquals(4, LearningEngine.select(both.filter { it.cardId.toInt() < 4 }, now).size)
+    }
 
     @Test
     fun successChangesFromEarlyToDueAtTheExactMillisecond() {

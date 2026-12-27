@@ -2,6 +2,7 @@ package dev.egermeister.decksy.domain.repository
 
 import dev.egermeister.decksy.domain.model.training.Answer
 import dev.egermeister.decksy.domain.model.training.PlannedCard
+import dev.egermeister.decksy.domain.model.training.PracticeMode
 import dev.egermeister.decksy.domain.model.training.SlotIdentity
 import dev.egermeister.decksy.domain.model.training.StudyDay
 import dev.egermeister.decksy.domain.model.training.StudyProgress
@@ -15,6 +16,9 @@ import kotlinx.coroutines.flow.map
 interface TrainingRepository {
     /** Preview is advisory; start revalidates it if eligibility or due state changed. */
     suspend fun preview(deckId: String): List<PlannedCard>
+
+    /** Return false if the active session differs from the one confirmed by the learner. */
+    suspend fun switchMode(deckId: String, mode: PracticeMode, confirmedSessionId: String?): Boolean
 
     suspend fun start(deckId: String): TrainingSession?
 

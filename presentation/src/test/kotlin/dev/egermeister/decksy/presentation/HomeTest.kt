@@ -5,6 +5,7 @@ import dev.egermeister.decksy.domain.model.settings.AppTheme
 import dev.egermeister.decksy.domain.model.settings.StudySettings
 import dev.egermeister.decksy.domain.model.training.Answer
 import dev.egermeister.decksy.domain.model.training.PlannedCard
+import dev.egermeister.decksy.domain.model.training.PracticeMode
 import dev.egermeister.decksy.domain.model.training.SlotIdentity
 import dev.egermeister.decksy.domain.model.training.StudyDay
 import dev.egermeister.decksy.domain.model.training.StudyProgress
@@ -207,6 +208,27 @@ class HomeTest {
         runCurrent()
     }
 
+    @Test fun switchRequiresConfirmationOnlyForAnUnfinishedPlan() = runTest(dispatcher) {
+        training.progress.value = training.progress.value.copy(activeSessionId = "active")
+        val model = model()
+        runCurrent()
+        model.onIntent(HomeIntent.Select(PracticeMode.MIXED))
+        assertEquals(PracticeMode.MIXED, model.state.value.pendingMode)
+        model.onIntent(HomeIntent.CancelSwitch)
+        runCurrent()
+        assertEquals(PracticeMode.EN_TO_RU, model.state.value.mode)
+        assertEquals("active", model.state.value.activeSessionId)
+        model.onIntent(HomeIntent.Select(PracticeMode.MIXED))
+        model.onIntent(HomeIntent.ConfirmSwitch)
+        runCurrent()
+        assertEquals(PracticeMode.MIXED, model.state.value.mode)
+        assertEquals(1, model.state.value.newCards)
+        model.onIntent(HomeIntent.Select(PracticeMode.RU_TO_EN))
+        runCurrent()
+        assertEquals(PracticeMode.RU_TO_EN, model.state.value.mode)
+        store.clear()
+    }
+
     private fun model(): HomeViewModel = HomeViewModel(training, settings, clock, CurrentZone { zone }).also {
         store.put("home", it)
         it.onIntent(HomeIntent.Refresh)
@@ -230,6 +252,13 @@ class HomeTest {
         var starts = 0
 
         override fun observeProgress(deckId: String) = progress
+
+        override suspend fun switchMode(deckId: String, mode: PracticeMode, confirmedSessionId: String?): Boolean {
+            check(progress.value.activeSessionId == confirmedSessionId)
+            plan = listOf(PlannedCard("fresh", true))
+            progress.value = progress.value.copy(mode = mode, activeSessionId = null)
+            return true
+        }
 
         override suspend fun preview(deckId: String): List<PlannedCard> {
             failure?.let { throw it }

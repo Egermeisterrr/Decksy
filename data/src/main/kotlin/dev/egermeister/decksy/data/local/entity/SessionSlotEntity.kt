@@ -38,4 +38,5 @@ internal data class SessionSlotEntity(
     val localDate: String?,
     val undoSnapshot: String?,
     @ColumnInfo(defaultValue = "0") val attempt: Long = 0,
+    @ColumnInfo(defaultValue = "EN_TO_RU") val direction: String = "EN_TO_RU",
 )

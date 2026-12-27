@@ -8,6 +8,7 @@ import dev.egermeister.decksy.domain.model.settings.StudySettings
 import dev.egermeister.decksy.domain.model.training.Answer
 import dev.egermeister.decksy.domain.model.training.GoalOutcome
 import dev.egermeister.decksy.domain.model.training.PlannedCard
+import dev.egermeister.decksy.domain.model.training.PracticeMode
 import dev.egermeister.decksy.domain.model.training.SlotIdentity
 import dev.egermeister.decksy.domain.model.training.StudyDay
 import dev.egermeister.decksy.domain.model.training.StudyProgress
@@ -21,6 +22,7 @@ import dev.egermeister.decksy.presentation.feature.training.TrainingIntent
 import dev.egermeister.decksy.presentation.feature.training.TrainingState
 import dev.egermeister.decksy.presentation.feature.training.TrainingViewModel
 import dev.egermeister.decksy.presentation.feature.training.highlightedExample
+import dev.egermeister.decksy.presentation.feature.training.letterHint
 import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
@@ -46,6 +48,13 @@ import org.junit.Test
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class TrainingTest {
+    @Test fun hintKeepsWordBoundariesAndPunctuation() {
+        assertEquals("i _ _ _ _ _ _ _ _", letterHint("introduce"))
+        assertEquals("c _ _ _ _ _   a   f _ _", letterHint("charge a fee"))
+        assertEquals("w _ _ _-b _ _ _ _", letterHint("well-being"))
+        assertEquals("d _ _' _", letterHint("don't"))
+    }
+
     private val dispatcher = StandardTestDispatcher()
     private val store = ViewModelStore()
     private val repository = TrainingFake()
@@ -425,6 +434,9 @@ class TrainingTest {
         }
 
         override fun observeProgress(deckId: String) = progress
+
+        override suspend fun switchMode(deckId: String, mode: PracticeMode, confirmedSessionId: String?) =
+            error("Unused")
 
         override suspend fun preview(deckId: String) = emptyList<PlannedCard>()
 

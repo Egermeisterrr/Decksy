@@ -50,10 +50,11 @@ internal class RoomDeckRepository @Inject constructor(
         val stored = dao.findDeck(incoming.deck.deckId)
         if (stored != null && stored.contentVersion >= incoming.deck.contentVersion) return stored
 
-        dao.upsertDeck(incoming.deck)
+        val deck = stored?.let { incoming.deck.copy(practiceMode = it.practiceMode) } ?: incoming.deck
+        dao.upsertDeck(deck)
         // Upserts reactivate included cards in place. Removed cards remain available to history and sessions.
         dao.retireActiveCards(incoming.deck.deckId)
         dao.upsertCards(incoming.cards)
-        return incoming.deck
+        return deck
     }
 }
