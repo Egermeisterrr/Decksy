@@ -1,6 +1,7 @@
 package dev.egermeister.decksy.data
 
 import androidx.room.Room
+import androidx.room.withTransaction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.egermeister.decksy.data.local.database.DecksyDatabase
@@ -13,6 +14,8 @@ import dev.egermeister.decksy.data.repository.RoomTrainingRepository
 import dev.egermeister.decksy.domain.learning.streak
 import dev.egermeister.decksy.domain.model.settings.StudySettings
 import dev.egermeister.decksy.domain.model.training.Answer
+import dev.egermeister.decksy.domain.model.training.Direction
+import dev.egermeister.decksy.domain.model.training.PracticeMode
 import dev.egermeister.decksy.domain.model.training.SlotIdentity
 import dev.egermeister.decksy.domain.model.training.TrainingSession
 import dev.egermeister.decksy.domain.settings.SettingsWriteGuard
@@ -24,6 +27,7 @@ import java.time.ZoneOffset
 import java.util.UUID
 import kotlin.random.Random
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
@@ -65,6 +69,96 @@ class RoomTrainingRepositoryTest {
     fun close() {
         database.close()
         context.deleteDatabase(name)
+    }
+
+    @Test fun reverseExclusionUndoKeepsForwardScheduleAndCountsOneSeenCard() = runBlocking {
+        seed(1)
+        val forward = repository.start(DECK)!!.identity()
+        assertTrue(repository.submit(forward, Answer.GOT_IT))
+        val saved = database.trainingDao().progress(DECK).single()
+        assertTrue(repository.switchMode(DECK, PracticeMode.RU_TO_EN, null))
+        assertTrue(repository.preview(DECK).single().originallyNew)
+        val reverse = repository.start(DECK)!!.identity()
+        assertTrue(repository.submit(reverse, Answer.KNOWN))
+        assertFalse(repository.hasEligibleCards(DECK))
+        assertEquals(1, repository.observeProgress(DECK).first().seen)
+        assertEquals(2, repository.observeProgress(DECK).first().days.single().count)
+        assertTrue(repository.undoExclusion(reverse))
+        assertEquals(saved, database.trainingDao().progress(DECK).single())
+        assertEquals(1, repository.observeProgress(DECK).first().days.single().count)
+        assertTrue(repository.submit(repository.start(DECK)!!.identity(), Answer.AGAIN))
+        assertEquals(setOf(1, 3), database.trainingDao().progress(DECK).map { it.reviewLevel }.toSet())
+        assertTrue(repository.submit(repository.start(DECK)!!.identity(), Answer.KNOWN))
+        assertTrue(repository.switchMode(DECK, PracticeMode.MIXED, null))
+        assertTrue(repository.hasEligibleCards(DECK))
+        assertEquals(Direction.EN_TO_RU, repository.preview(DECK).single().direction)
+    }
+
+    @Test fun modeSwitchWaitsForReminderDeliveryBeforeEnteringRoom() = runBlocking {
+        seed(1)
+        val change = writeGuard.withLock {
+            assertTrue(repository.hasEligibleCards(DECK))
+            val pending = async(start = CoroutineStart.UNDISPATCHED) {
+                repository.switchMode(DECK, PracticeMode.RU_TO_EN, null)
+            }
+            // Let any already queued Room transaction run before checking the mode at posting time.
+            database.withTransaction {
+                assertEquals("EN_TO_RU", database.deckDao().findDeck(DECK)?.practiceMode)
+            }
+            assertFalse(pending.isCompleted)
+            pending
+        }
+        assertTrue(change.await())
+        assertEquals(PracticeMode.RU_TO_EN, repository.observeProgress(DECK).first().mode)
+    }
+
+    @Test fun hintSurvivesRestartOnlyForTheCurrentReverseAttempt() = runBlocking {
+        seed(2)
+        val forward = repository.start(DECK)!!
+        assertFalse(repository.revealHint(forward.identity()))
+        assertTrue(repository.switchMode(DECK, PracticeMode.RU_TO_EN, forward.id))
+        val session = repository.start(DECK)!!
+        val first = session.identity()
+        assertFalse(repository.revealHint(session.identity(1)))
+        assertTrue(repository.revealHint(first))
+        assertFalse(repository.revealHint(first))
+        database.close()
+        open()
+        val resumed = repository.start(DECK)!!
+        assertEquals(first, resumed.identity())
+        assertTrue(resumed.slots.first().hintRevealed)
+        assertFalse(resumed.slots.last().hintRevealed)
+        assertEquals(0, repository.observeProgress(DECK).first().seen)
+        assertTrue(repository.observeProgress(DECK).first().days.isEmpty())
+        assertTrue(repository.submit(first, Answer.KNOWN))
+        assertTrue(repository.undoExclusion(first))
+        assertFalse(repository.revealHint(first))
+        val retry = repository.start(DECK)!!
+        assertFalse(retry.slots.first().hintRevealed)
+        assertTrue(repository.switchMode(DECK, PracticeMode.MIXED, session.id))
+        assertFalse(repository.revealHint(retry.identity()))
+    }
+
+    @Test fun mixedRestartAndConfirmedSwitchRetainOnlyEarnedCredit() = runBlocking {
+        seed(10)
+        assertTrue(repository.switchMode(DECK, PracticeMode.MIXED, null))
+        val plan = repository.preview(DECK)
+        val session = repository.start(DECK)!!
+        assertEquals(5, plan.count { it.direction == Direction.RU_TO_EN })
+        assertTrue(repository.submit(session.identity(), Answer.HARD))
+        database.close()
+        open()
+        assertFalse(repository.switchMode(DECK, PracticeMode.RU_TO_EN, null))
+        assertEquals(PracticeMode.MIXED, repository.observeProgress(DECK).first().mode)
+        assertEquals(plan, repository.preview(DECK))
+        assertEquals(1, repository.start(DECK)!!.nextSlot)
+        assertEquals(plan.first().direction.name, database.trainingDao().progress(DECK).single().direction)
+        assertTrue(repository.switchMode(DECK, PracticeMode.RU_TO_EN, session.id))
+        assertFalse(repository.submit(session.identity(1), Answer.AGAIN))
+        assertNull(repository.observeSession(session.id).first())
+        assertEquals(1, repository.observeProgress(DECK).first().days.single().count)
+        assertEquals(10, repository.preview(DECK).size)
+        assertTrue(repository.preview(DECK).all { it.direction == Direction.RU_TO_EN })
     }
 
     @Test

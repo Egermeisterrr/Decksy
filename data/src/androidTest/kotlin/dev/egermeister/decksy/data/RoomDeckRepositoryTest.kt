@@ -62,7 +62,7 @@ class RoomDeckRepositoryTest {
             }
         val repository = RoomDeckRepository(database, asset)
 
-        assertEquals(1, repository.importBundledDeck().version)
+        assertEquals(2, repository.importBundledDeck().version)
         assertEquals(1_000, expectedIds.size)
         assertEquals(expectedIds, repository.observeCards(DECK_ID).first().map { it.id })
     }

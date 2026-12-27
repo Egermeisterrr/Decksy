@@ -3,6 +3,7 @@ package dev.egermeister.decksy.presentation.feature.home
 import android.util.Log
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.egermeister.decksy.domain.model.training.PracticeMode
 import dev.egermeister.decksy.domain.repository.BUNDLED_DECK_ID
 import dev.egermeister.decksy.domain.repository.SettingsRepository
 import dev.egermeister.decksy.domain.repository.TrainingRepository
@@ -28,6 +29,9 @@ internal class HomeViewModel @Inject constructor(
     override fun onIntent(intent: HomeIntent) {
         when (intent) {
             HomeIntent.Refresh -> observe()
+            is HomeIntent.Select -> select(intent.mode)
+            HomeIntent.CancelSwitch -> mutableState.value = mutableState.value.copy(pendingMode = null)
+            HomeIntent.ConfirmSwitch -> mutableState.value.pendingMode?.let { select(it, confirmed = true) }
             HomeIntent.Start -> start()
             HomeIntent.Pause -> {
                 observation?.cancel()
@@ -52,6 +56,9 @@ internal class HomeViewModel @Inject constructor(
                     }.collect { snapshot ->
                         mutableState.value =
                             snapshot.copy(
+                                pendingMode = mutableState.value.pendingMode?.takeIf {
+                                    snapshot.activeSessionId == mutableState.value.activeSessionId
+                                },
                                 starting = mutableState.value.starting,
                                 startFailed = mutableState.value.startFailed,
                             )
@@ -65,11 +72,37 @@ internal class HomeViewModel @Inject constructor(
             }
     }
 
+    // Confirm against the observed session ID so a stale dialog cannot end a newer plan.
+    @Suppress("TooGenericExceptionCaught")
+    private fun select(mode: PracticeMode, confirmed: Boolean = false) {
+        val state = mutableState.value
+        if (state.starting || state.mode == mode) return
+        if (state.activeSessionId != null && !confirmed) {
+            mutableState.value = state.copy(pendingMode = mode)
+            return
+        }
+        mutableState.value = state.copy(starting = true, pendingMode = null, startFailed = false)
+        viewModelScope.launch {
+            try {
+                training.switchMode(DECK_ID, mode, state.activeSessionId)
+                mutableState.value = mutableState.value.copy(loading = true)
+                if (observation != null) observe()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("DecksyHome", "Could not switch practice mode", error)
+                mutableState.value = mutableState.value.copy(failed = true)
+            } finally {
+                mutableState.value = mutableState.value.copy(starting = false)
+            }
+        }
+    }
+
     // A failed repository write must remain retryable; cancellation is rethrown separately.
     @Suppress("TooGenericExceptionCaught")
     private fun start() {
         val state = mutableState.value
-        if (state.loading || state.failed) return
+        if (state.loading || state.failed || state.pendingMode != null) return
         if (state.starting || state.plan.isEmpty()) return
         mutableState.value = state.copy(starting = true, startFailed = false)
         viewModelScope.launch {
@@ -78,6 +111,8 @@ internal class HomeViewModel @Inject constructor(
                 if (session == null) {
                     observe()
                 } else {
+                    // Home can pause before Room emits the new session and resume before the next refresh.
+                    mutableState.value = mutableState.value.copy(activeSessionId = session.id)
                     effectChannel.send(OpenTraining(session.id))
                 }
             } catch (cancelled: CancellationException) {

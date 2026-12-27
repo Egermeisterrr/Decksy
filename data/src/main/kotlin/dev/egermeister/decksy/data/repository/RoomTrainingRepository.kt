@@ -12,7 +12,9 @@ import dev.egermeister.decksy.data.mapper.toEntity
 import dev.egermeister.decksy.domain.learning.LearningEngine
 import dev.egermeister.decksy.domain.model.training.Answer
 import dev.egermeister.decksy.domain.model.training.Candidate
+import dev.egermeister.decksy.domain.model.training.Direction
 import dev.egermeister.decksy.domain.model.training.PlannedCard
+import dev.egermeister.decksy.domain.model.training.PracticeMode
 import dev.egermeister.decksy.domain.model.training.SlotIdentity
 import dev.egermeister.decksy.domain.model.training.StudyDay
 import dev.egermeister.decksy.domain.model.training.StudyProgress
@@ -53,6 +55,25 @@ internal class RoomTrainingRepository(
         plan(deckId)
     }
 
+    private suspend fun mode(deckId: String): PracticeMode =
+        database.deckDao().findDeck(deckId)?.practiceMode?.let(PracticeMode::valueOf) ?: PracticeMode.EN_TO_RU
+
+    override suspend fun switchMode(deckId: String, mode: PracticeMode, confirmedSessionId: String?): Boolean =
+        writeGuard.withLock {
+            database.withTransaction {
+                val active = sessions.active(deckId)
+                if (active?.sessionId != confirmedSessionId) return@withTransaction false
+                if (mode == mode(deckId)) return@withTransaction true
+                check(dao.setMode(deckId, mode.name) == 1)
+                if (active != null) {
+                    sessions.save(active.copy(status = SessionStatus.ENDED.name, finishedAt = clock.millis()))
+                }
+                sessions.clearUndo()
+                cachedPlan = null
+                true
+            }
+        }
+
     override suspend fun start(deckId: String): TrainingSession? = database.withTransaction {
         sessions.active(deckId)?.let { return@withTransaction it.toDomain() }
         val plan = plan(deckId)
@@ -62,7 +83,7 @@ internal class RoomTrainingRepository(
             StudySessionEntity(
                 UUID.randomUUID().toString(),
                 deckId,
-                DIRECTION,
+                mode(deckId).name,
                 SessionStatus.ACTIVE.name,
                 0,
                 clock.millis(),
@@ -81,6 +102,7 @@ internal class RoomTrainingRepository(
                     null,
                     null,
                     null,
+                    direction = card.direction.name,
                 ),
             )
         }
@@ -90,11 +112,13 @@ internal class RoomTrainingRepository(
 
     override fun observeSession(sessionId: String): Flow<TrainingSession?> =
         database.invalidationTracker.createFlow("study_sessions", "session_slots", "cards").map {
-            database.withTransaction { sessions.session(sessionId)?.toDomain() }
+            database.withTransaction {
+                sessions.session(sessionId)?.takeUnless { it.status == SessionStatus.ENDED.name }?.toDomain()
+            }
         }
 
     override fun observeProgress(deckId: String): Flow<StudyProgress> =
-        database.invalidationTracker.createFlow("card_progress", "study_days", "cards").map {
+        database.invalidationTracker.createFlow("card_progress", "study_days", "cards", "decks", "study_sessions").map {
             database.withTransaction {
                 progress(deckId)
             }
@@ -115,7 +139,7 @@ internal class RoomTrainingRepository(
             database.withTransaction {
                 val session = sessions.session(sessionId)
                 TrainingSnapshot(
-                    session?.toDomain(),
+                    session?.takeUnless { it.status == SessionStatus.ENDED.name }?.toDomain(),
                     progress(
                         session?.deckId ?: dev.egermeister.decksy.domain.repository.BUNDLED_DECK_ID,
                     ),
@@ -127,7 +151,12 @@ internal class RoomTrainingRepository(
         dao.seen(deckId),
         dao.total(deckId),
         dao.days().map { it.toDomain() },
+        mode(deckId),
+        sessions.active(deckId)?.sessionId,
     )
+
+    override suspend fun revealHint(slot: SlotIdentity): Boolean =
+        sessions.revealHint(slot.sessionId, slot.index, slot.cardId, slot.attempt) == 1
 
     override suspend fun submit(slot: SlotIdentity, answer: Answer): Boolean {
         writeGuard.awaitAcceptedWrites()
@@ -142,14 +171,14 @@ internal class RoomTrainingRepository(
                 val current = sessions.slot(slot.sessionId, slot.index) ?: return@withTransaction false
                 if (current.cardId != slot.cardId || current.attempt != slot.attempt) return@withTransaction false
                 if (current.answer != null) return@withTransaction false
-                val previous = dao.progress(session.deckId, slot.cardId)
+                val previous = dao.progress(session.deckId, slot.cardId, current.direction)
                 val goal = settings.settings.first().dailyGoal
                 val now = clock.instant()
                 val date = now.atZone(zone()).toLocalDate().toString()
                 val day = dao.day(date) ?: StudyDayEntity(date, null, 0, null)
                 val progress = LearningEngine.answer(previous?.toDomain(), answer, now)
                 sessions.clearUndo()
-                dao.save(progress.toEntity(session.deckId, slot.cardId))
+                dao.save(progress.toEntity(session.deckId, slot.cardId, current.direction))
                 dao.save(day.copy(goalSnapshot = day.goalSnapshot ?: goal, creditedCount = day.creditedCount + 1))
                 sessions.save(
                     current.copy(
@@ -188,7 +217,11 @@ internal class RoomTrainingRepository(
             }
             val snapshot = current.undoSnapshot ?: return@withTransaction false
             val previous = Json.decodeFromString<CardProgressEntity?>(snapshot)
-            if (previous == null) dao.deleteProgress(session.deckId, current.cardId) else dao.save(previous)
+            if (previous == null) {
+                dao.deleteProgress(session.deckId, current.cardId, current.direction)
+            } else {
+                dao.save(previous)
+            }
             val day = requireNotNull(dao.day(requireNotNull(current.localDate)))
             val count = day.creditedCount - 1
             dao.save(day.copy(creditedCount = count, goalSnapshot = if (count == 0) null else day.goalSnapshot))
@@ -199,6 +232,7 @@ internal class RoomTrainingRepository(
                     localDate = null,
                     undoSnapshot = null,
                     attempt = Math.incrementExact(current.attempt),
+                    hintRevealed = false,
                 ),
             )
             sessions.save(session.copy(status = SessionStatus.ACTIVE.name, nextSlot = slot.index, finishedAt = null))
@@ -212,11 +246,15 @@ internal class RoomTrainingRepository(
     }
 
     private suspend fun plan(deckId: String): List<PlannedCard> {
-        val progress = dao.progress(deckId).associateBy { it.cardId }
-        val candidates =
-            dao.candidates(deckId).map {
-                Candidate(it.cardId, it.ordinal, progress[it.cardId]?.toDomain())
+        val mode = mode(deckId)
+        val directions = Direction.entries.filter { mode == PracticeMode.MIXED || it.name == mode.name }
+        val progress = dao.progress(deckId).associateBy { it.cardId to it.direction }
+        val candidates = dao.candidates(deckId).flatMap { card ->
+            directions.map { direction ->
+                val previous = progress[card.cardId to direction.name]
+                Candidate(card.cardId, card.ordinal, previous?.toDomain(), direction)
             }
+        }
         val now = clock.instant()
         // Include the due partition in the key: crossing a due instant invalidates a preview.
         val selected = LearningEngine.select(candidates, now)
@@ -232,20 +270,17 @@ internal class RoomTrainingRepository(
             deckId,
             sessions.slots(sessionId).map {
                 TrainingSlot(
-                    PlannedCard(it.cardId, it.originallyNew),
+                    PlannedCard(it.cardId, it.originallyNew, Direction.valueOf(it.direction)),
                     content.getValue(it.cardId).toDomain(),
                     it.answer?.let(Answer::valueOf),
                     it.answeredAt?.let(Instant::ofEpochMilli),
                     it.localDate?.let(LocalDate::parse),
                     it.attempt,
                     undoAvailable = it.undoSnapshot != null,
+                    hintRevealed = it.hintRevealed,
                 )
             },
             nextSlot,
         )
-    }
-
-    private companion object {
-        const val DIRECTION = "EN_TO_RU"
     }
 }

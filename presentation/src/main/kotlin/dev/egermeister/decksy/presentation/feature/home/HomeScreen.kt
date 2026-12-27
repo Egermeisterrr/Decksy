@@ -40,7 +40,7 @@ private val CompletedFlame = Color(0xFFFF8800)
 
 @Composable
 internal fun HomeScreen(state: HomeState, onIntent: (HomeIntent) -> Unit, settings: () -> Unit) {
-    ScreenColumn {
+    ScreenColumn(paddingSize = 16.dp, sectionGap = 12.dp) {
         HomeHeader(state, settings)
         Text(
             stringResource(R.string.today),
@@ -57,6 +57,7 @@ internal fun HomeScreen(state: HomeState, onIntent: (HomeIntent) -> Unit, settin
                 TodayProgress(state)
                 WeekProgress(state)
                 DeckProgress(state)
+                PracticeSelector(state, onIntent)
                 if (state.plan.isEmpty()) {
                     Text(stringResource(R.string.no_active_cards))
                 } else {
@@ -119,12 +120,12 @@ private fun HomeHeader(state: HomeState, settings: () -> Unit) {
 private fun TodayProgress(state: HomeState) {
     val description = stringResource(R.string.daily_progress, state.count, state.goal)
     Box(
-        Modifier.size(240.dp).clearAndSetSemantics { contentDescription = description },
+        Modifier.size(208.dp).clearAndSetSemantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
         CircularProgressIndicator(
             progress = { state.dailyFraction },
-            modifier = Modifier.size(240.dp),
+            modifier = Modifier.size(208.dp),
             strokeWidth = 16.dp,
             trackColor = MaterialTheme.colorScheme.surfaceVariant,
             gapSize = 0.dp,
@@ -179,15 +180,15 @@ private fun DeckProgress(state: HomeState) {
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(16.dp),
+            Modifier.fillMaxWidth().padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Image(painterResource(R.drawable.decksy_mark), null, Modifier.size(64.dp))
+            Image(painterResource(R.drawable.decksy_mark), null, Modifier.size(52.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     stringResource(R.string.bundled_deck_name),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(stringResource(R.string.seen_cards, state.seen, state.total))

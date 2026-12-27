@@ -12,6 +12,8 @@ internal sealed interface TrainingIntent {
         val slot: SlotIdentity,
     ) : TrainingIntent
 
+    data class RevealHint(val slot: SlotIdentity) : TrainingIntent
+
     data class Submit(
         val slot: SlotIdentity,
         val answer: Answer,

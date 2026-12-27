@@ -67,13 +67,12 @@ internal class LocalReminderScheduler @Inject constructor(
         val expected = store.getLong(OCCURRENCE, -1)
         schedule(now, zone)
         if (occurrenceMillis == null || occurrenceMillis != expected || occurrenceMillis < 0) return
-        val hasCards = training.hasEligibleCards(DECK)
         writeGuard.awaitAcceptedWrites()
         writeGuard.withLock {
             val preferences = settings.settings.first()
             val currentDate = clock.instant().atZone(currentZone.get()).toLocalDate()
             val day = training.observeDay(currentDate).first()
-            val eligible = hasCards && training.hasEligibleCards(DECK)
+            val eligible = training.hasEligibleCards(DECK)
             val deliveryNow = clock.instant()
             val deliveryZone = currentZone.get()
             val date = deliveryNow.atZone(deliveryZone).toLocalDate()

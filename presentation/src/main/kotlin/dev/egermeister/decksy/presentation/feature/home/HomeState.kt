@@ -2,12 +2,16 @@ package dev.egermeister.decksy.presentation.feature.home
 
 import dev.egermeister.decksy.domain.learning.streak
 import dev.egermeister.decksy.domain.model.training.PlannedCard
+import dev.egermeister.decksy.domain.model.training.PracticeMode
 import dev.egermeister.decksy.domain.model.training.StudyProgress
 import java.time.DayOfWeek
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
 internal data class HomeState(
+    val mode: PracticeMode = PracticeMode.EN_TO_RU,
+    val activeSessionId: String? = null,
+    val pendingMode: PracticeMode? = null,
     val loading: Boolean = true,
     val failed: Boolean = false,
     val starting: Boolean = false,
@@ -43,6 +47,8 @@ internal fun homeSnapshot(
             .toSet()
     return HomeState(
         loading = false,
+        mode = progress.mode,
+        activeSessionId = progress.activeSessionId,
         count = day?.count ?: 0,
         goal = day?.goal ?: preferenceGoal,
         seen = progress.seen,

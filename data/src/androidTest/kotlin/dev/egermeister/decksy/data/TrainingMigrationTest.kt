@@ -21,10 +21,12 @@ class TrainingMigrationTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val name = "migration-${UUID.randomUUID()}.db"
-        createVersionOneDatabase(name)
+        createLegacyDatabase(name)
         val database = Room.databaseBuilder(context, DecksyDatabase::class.java, name).build()
         try {
             val slot = database.sessionDao().slots("session").single()
+            assertEquals("EN_TO_RU", slot.direction)
+            assertEquals("EN_TO_RU", database.deckDao().findDeck("test")?.practiceMode)
             assertEquals(0L, slot.attempt)
             assertEquals("null", slot.undoSnapshot)
             assertEquals("KNOWN", slot.answer)
@@ -53,7 +55,7 @@ class TrainingMigrationTest {
     @Test fun versionTwoMigrationPreservesAttemptsAndAddsUndoIndex() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val name = "migration-v2-${UUID.randomUUID()}.db"
-        createVersionOneDatabase(name, 2)
+        createLegacyDatabase(name, 2)
         val database = Room.databaseBuilder(context, DecksyDatabase::class.java, name).build()
         try {
             assertEquals(7L, database.sessionDao().slots("session").single().attempt)
@@ -71,7 +73,39 @@ class TrainingMigrationTest {
         }
     }
 
-    private fun createVersionOneDatabase(name: String, version: Int = 1) {
+    @Test fun versionThreeKeepsAnUnfinishedForwardPlanAndItsSchedule() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "migration-v3-${UUID.randomUUID()}.db"
+        createLegacyDatabase(name, 3)
+        context.openOrCreateDatabase(name, 0, null).use { sqlite ->
+            sqlite.execSQL("UPDATE study_sessions SET status = 'ACTIVE', finishedAt = NULL")
+            sqlite.execSQL("UPDATE card_progress SET excluded = 0, reviewLevel = 3, dueAt = 123456")
+            sqlite.execSQL("UPDATE session_slots SET answer = 'GOT_IT', undoSnapshot = NULL")
+            sqlite.execSQL(
+                "INSERT INTO cards VALUES ('test', 'next', 'next', 'далее', 'Example', 'next', 'noun', 'A2', 1, 0)",
+            )
+            sqlite.execSQL(
+                "INSERT INTO session_slots (sessionId, slotIndex, deckId, cardId, originallyNew) " +
+                    "VALUES ('session', 1, 'test', 'next', 1)",
+            )
+        }
+        val database = Room.databaseBuilder(context, DecksyDatabase::class.java, name).build()
+        try {
+            val active = requireNotNull(database.sessionDao().active("test"))
+            assertEquals(1, active.nextSlot)
+            val slots = database.sessionDao().slots(active.sessionId)
+            assertEquals(listOf("card", "next"), slots.map { it.cardId })
+            assertTrue(slots.all { it.direction == "EN_TO_RU" })
+            assertTrue(slots.none { it.hintRevealed })
+            assertEquals("GOT_IT", slots.first().answer)
+            assertEquals(123456L, database.trainingDao().progress("test").single().dueAt)
+        } finally {
+            database.close()
+            context.deleteDatabase(name)
+        }
+    }
+
+    private fun createLegacyDatabase(name: String, version: Int = 1) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val schema =

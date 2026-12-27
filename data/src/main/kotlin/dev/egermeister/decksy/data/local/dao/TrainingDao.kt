@@ -11,8 +11,8 @@ import kotlinx.coroutines.flow.Flow
 @Suppress("TooManyFunctions") // Focused read/write operations for training storage.
 @Dao
 internal interface TrainingDao {
-    @Query("SELECT * FROM card_progress WHERE deckId = :deckId AND cardId = :cardId AND direction = 'EN_TO_RU'")
-    suspend fun progress(deckId: String, cardId: String): CardProgressEntity?
+    @Query("SELECT * FROM card_progress WHERE deckId = :deckId AND cardId = :cardId AND direction = :direction")
+    suspend fun progress(deckId: String, cardId: String, direction: String): CardProgressEntity?
 
     @Query("SELECT * FROM study_days WHERE localDate = :date")
     suspend fun day(date: String): StudyDayEntity?
@@ -25,17 +25,19 @@ internal interface TrainingDao {
 
     @Query(
         """
-        SELECT COUNT(*) FROM cards c JOIN card_progress p ON c.deckId = p.deckId AND c.cardId = p.cardId
-        WHERE c.deckId = :deckId AND c.retired = 0 AND p.direction = 'EN_TO_RU'
+        SELECT COUNT(DISTINCT c.cardId) FROM cards c JOIN card_progress p ON c.deckId = p.deckId AND c.cardId = p.cardId
+        WHERE c.deckId = :deckId AND c.retired = 0
         """,
     )
     suspend fun seen(deckId: String): Int
 
     @Query(
         """
-        SELECT EXISTS(SELECT 1 FROM cards c LEFT JOIN card_progress p ON c.deckId = p.deckId AND c.cardId =
-        p.cardId AND p.direction = 'EN_TO_RU' WHERE c.deckId = :deckId AND c.retired = 0 AND (p.cardId IS
-        NULL OR p.excluded = 0))
+        SELECT EXISTS(SELECT 1 FROM cards c JOIN decks d ON d.deckId = c.deckId
+        WHERE c.deckId = :deckId AND c.retired = 0 AND
+        (SELECT COUNT(*) FROM card_progress p WHERE p.deckId = c.deckId AND p.cardId = c.cardId
+        AND p.excluded = 1 AND (d.practiceMode = 'MIXED' OR p.direction = d.practiceMode))
+        < CASE WHEN d.practiceMode = 'MIXED' THEN 2 ELSE 1 END)
         """,
     )
     suspend fun hasEligibleCards(deckId: String): Boolean
@@ -46,14 +48,17 @@ internal interface TrainingDao {
     @Query("SELECT * FROM cards WHERE deckId = :deckId AND retired = 0 ORDER BY ordinal")
     suspend fun cards(deckId: String): List<CardEntity>
 
-    @Query("SELECT * FROM card_progress WHERE deckId = :deckId AND direction = 'EN_TO_RU'")
+    @Query("SELECT * FROM card_progress WHERE deckId = :deckId")
     suspend fun progress(deckId: String): List<CardProgressEntity>
 
     @Query("SELECT * FROM study_days ORDER BY localDate")
     suspend fun days(): List<StudyDayEntity>
 
-    @Query("DELETE FROM card_progress WHERE deckId = :deckId AND cardId = :cardId AND direction = 'EN_TO_RU'")
-    suspend fun deleteProgress(deckId: String, cardId: String)
+    @Query("DELETE FROM card_progress WHERE deckId = :deckId AND cardId = :cardId AND direction = :direction")
+    suspend fun deleteProgress(deckId: String, cardId: String, direction: String)
+
+    @Query("UPDATE decks SET practiceMode = :mode WHERE deckId = :deckId")
+    suspend fun setMode(deckId: String, mode: String): Int
 
     @Upsert
     suspend fun save(progress: CardProgressEntity)

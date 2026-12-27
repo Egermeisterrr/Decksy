@@ -21,4 +21,5 @@ internal data class CardEntity(
     val level: String,
     val ordinal: Int,
     val retired: Boolean = false,
+    val reverseHint: String? = null,
 )

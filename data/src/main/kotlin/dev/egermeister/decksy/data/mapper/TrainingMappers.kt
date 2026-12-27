@@ -17,10 +17,10 @@ internal fun CardProgressEntity.toDomain() = CardProgress(
     lastRating?.let(Answer::valueOf),
 )
 
-internal fun CardProgress.toEntity(deckId: String, cardId: String) = CardProgressEntity(
+internal fun CardProgress.toEntity(deckId: String, cardId: String, direction: String) = CardProgressEntity(
     deckId,
     cardId,
-    "EN_TO_RU",
+    direction,
     seenAt.toEpochMilli(),
     excluded,
     reviewLevel,

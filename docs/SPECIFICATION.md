@@ -1,6 +1,6 @@
 # Decksy · MVP specification
 
-Learn English in short offline sessions. Version 1 has one bundled deck, English prompts, Russian answers and an English interface. No accounts, network dependency, categories, quiz modes, mastery percentages or deck editing. See [visual references](DESIGN.md) and [deferred work](BACKLOG.md).
+Learn English in short offline sessions. Decksy has one bundled deck, bidirectional practice and an English interface. No accounts, network dependency, categories, quiz modes, mastery percentages or deck editing. See [visual references](DESIGN.md) and [deferred work](BACKLOG.md).
 
 ## 1. Entry and settings
 
@@ -13,12 +13,15 @@ Settings opens from the gear. Persist changes immediately. Repeat goal and remin
 - Today shows the local day's counted answers and goal. The ring saturates at 100%, while the number continues to 30/20 and beyond. Monday-first week dots mark completed dates only.
 - Until today's goal is reached, show yesterday's consecutive completed days and a gray flame. A missed yesterday means zero. At the threshold include today and switch to orange. Extra work never adds a second day. No flame animation. Recompute on return, date change and midnight while visible.
 - Everyday English is a noninteractive tile. Show distinct cards ever rated or excluded over the deck size and a rounded whole percentage. Do not display 100% until every card has been seen. Repetitions never increase coverage. Undo of a first exclusion can reverse coverage.
+- Choose EN → RU (default), RU → EN or Mixed below the deck tile. Remember the choice and refresh the preview. Switching away from an unfinished session requires confirmation. Cancel or dismissal leaves it intact. Confirmation ends the session and preserves only earned credit. Reuse the selected mode for 10 more cards.
 - Preview the planned session split, e.g. `7 reviews · 3 new`. The next session must use that plan if the inputs have not changed. Keep `Start 10 cards` even when resuming an interrupted ten-card session. An active session takes precedence over generating a new one.
 - Show a loading state during first import. On failure expose Retry while preserving prior data. A fully seen deck stays playable through reviews.
 
 ## 3. Session composition
 
-A normal exercise contains ten distinct eligible card IDs. Excluded IDs never enter a new plan. A new card has never been answered or excluded. A review is due at or after its stored instant. The shipped order interleaves approximate difficulty and is the learning order for new cards.
+A normal exercise contains ten distinct eligible card IDs. Determine eligibility, scheduling and newness independently for each direction. Excluding one direction leaves the other eligible. Count distinct IDs across both directions for Seen. All answers share daily credit and streaks.
+
+In Mixed, reserve up to three new IDs across both directions, aim for a 5/5 split and fill shortages from the other direction. Never select both directions of one ID in a session. Save each slot’s direction with its order and newness. A review is due at or after its stored instant. The shipped order interleaves approximate difficulty and is the learning order for new cards.
 
 1. Reserve up to three new cards, or all remaining new cards if fewer than three.
 2. Fill open slots with due cards. Prioritize failed cards due again, then other due cards. Within each group take oldest due time first, then stable ID.
@@ -38,10 +41,12 @@ A normal exercise contains ten distinct eligible card IDs. Excluded IDs never en
 
 Show close, current position out of actual planned length, progress and the card. No daily progress, streak or settings. The front shows the English term, speaker, Tap to flip and `I already know this word` below. The back shows the term, speaker, Russian translation and an English example with the exact highlight in bold. No sentence translation or interval hints. Tap the card body to toggle sides. The speaker and actions consume their own taps. No swipe grading.
 
-Speak only the English term once when a new slot becomes visible with auto pronunciation enabled. Flips and recomposition must not replay speech. Manual playback always works when a voice is available. Prefer an offline en-US voice. If absent, keep learning usable and explain unavailability on tap. Stop obsolete playback and release TTS on leaving training.
+For RU → EN, show the Russian translation and optional context on the front. Hint reveals word initials and blanks without flipping or affecting ratings. Keep the term, example and audio out of the front and its accessibility tree. Use the same English answer side and rating actions in both directions.
+
+With auto pronunciation enabled, speak the English term once when it first appears in the slot, on entry for EN → RU and on reveal for RU → EN. Flips and recomposition must not replay speech. Manual playback always works when a voice is available. Prefer an offline en-US voice. If absent, keep learning usable and explain unavailability on tap. Stop obsolete playback and release TTS on leaving training.
 
 - Again, Hard and Got it are available only on the back. A committed rating advances exactly one slot. Persist before advancing. Reject duplicate submissions for the same slot. A failed write leaves a retryable card without adding credit.
-- Excluding is a separate action. Count it once toward the exercise, day and Seen. Keep it out of all later plans. Do not replace it or rate it. Keep the original three-new quota at planning time only.
+- Excluding is a separate action. Count it once toward the exercise, day and Seen. Keep that direction out of all later plans. Do not replace it or rate it. Keep the original three-new quota at planning time only.
 - Offer `Marked as known` with Undo. Undo restores the previous card and its earlier progress, exclusion flag and original day's counts. It cannot reverse a later answer. If this was the last slot, allow Undo on Results and restore training. No permanent recovery screen in MVP.
 - Close or Back saves the current unanswered slot and returns Home. Starting again resumes the same exercise. A completed exercise cannot be graded twice.
 

@@ -49,7 +49,7 @@ object LearningEngine {
         select(candidates, now).shuffled(random)
 
     fun select(candidates: List<Candidate>, now: Instant): List<PlannedCard> {
-        val eligible = candidates.distinctBy { it.cardId }.filter { it.progress?.excluded != true }
+        val eligible = candidates.distinctBy { it.cardId to it.direction }.filter { it.progress?.excluded != true }
         val new = eligible.filter { it.progress == null }.sortedWith(compareBy({ it.ordinal }, { it.cardId }))
         val reviews =
             eligible.mapNotNull { candidate ->
@@ -71,9 +71,12 @@ object LearningEngine {
                         .thenBy { it.third }
                         .thenBy { it.first.cardId },
                 ).map { it.first }
+        if (eligible.any { it.direction != eligible.first().direction }) {
+            return mixedPlan(due, new, early, SESSION_SIZE, NEW_QUOTA)
+        }
         val reserved = new.take(NEW_QUOTA)
         return (reserved + due.take(SESSION_SIZE - reserved.size) + new.drop(reserved.size) + early)
             .take(SESSION_SIZE)
-            .map { PlannedCard(it.cardId, it.progress == null) }
+            .map { PlannedCard(it.cardId, it.progress == null, it.direction) }
     }
 }

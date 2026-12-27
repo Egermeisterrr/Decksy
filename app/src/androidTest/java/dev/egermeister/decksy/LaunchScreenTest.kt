@@ -22,6 +22,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dagger.hilt.android.EntryPointAccessors
 import dev.egermeister.decksy.domain.model.training.Answer
+import dev.egermeister.decksy.domain.model.training.PracticeMode
 import dev.egermeister.decksy.domain.model.training.SlotIdentity
 import dev.egermeister.decksy.domain.model.training.TrainingSession
 import dev.egermeister.decksy.domain.repository.BUNDLED_DECK_ID
@@ -105,6 +106,49 @@ class LaunchScreenTest {
             awaitText("Start 10 cards")
             scenario.close()
         }
+    }
+
+    @Test fun switchingPracticeRequiresConsentAndSurvivesRecreation() = runBlocking {
+        preferences.edit { it[booleanPreferencesKey("onboarding_completed")] = true }
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        awaitText("Start 10 cards")
+        val training = EntryPointAccessors.fromApplication(
+            InstrumentationRegistry.getInstrumentation().targetContext,
+            SettingsTestAccess::class.java,
+        ).training()
+        compose.onNodeWithText("Start 10 cards").performScrollTo().performClick()
+        awaitText("Tap to flip")
+        val original = checkNotNull(training.start(BUNDLED_DECK_ID))
+        compose.onNodeWithContentDescription("Close training").performClick()
+        awaitText("RU → EN")
+        compose.onNodeWithText("RU → EN").performScrollTo().performClick()
+        awaitText("Switch practice mode?")
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("EN → RU").assertIsSelected()
+        assertEquals(original, training.start(BUNDLED_DECK_ID))
+        compose.onNodeWithText("RU → EN").performScrollTo().performClick()
+        awaitText("Switch")
+        compose.onNodeWithText("Switch").performClick()
+        compose.waitUntil(5_000) {
+            runBlocking { training.observeProgress(BUNDLED_DECK_ID).first().mode == PracticeMode.RU_TO_EN }
+        }
+        scenario.recreate()
+        awaitText("Start 10 cards")
+        compose.onNodeWithText("RU → EN").assertIsSelected()
+        compose.onNodeWithText("Start 10 cards").performScrollTo().performClick()
+        awaitText("Hint")
+        compose.onNodeWithContentDescription("Pronounce English term").assertDoesNotExist()
+        val reverse = checkNotNull(training.start(BUNDLED_DECK_ID))
+        assertTrue(reverse.id != original.id)
+        compose.onNodeWithText("Hint").performScrollTo().performClick()
+        awaitText("_", substring = true)
+        compose.onNodeWithContentDescription("Close training").performScrollTo().performClick()
+        awaitText("Start 10 cards")
+        compose.onNodeWithText("Start 10 cards").performScrollTo().performClick()
+        awaitText("_", substring = true)
+        compose.onNodeWithText("Hint").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Pronounce English term").assertDoesNotExist()
+        assertTrue(training.switchMode(BUNDLED_DECK_ID, PracticeMode.EN_TO_RU, reverse.id))
     }
 
     @Test fun finalExclusionUndoResultsContinuationAndRecreation() = runBlocking {

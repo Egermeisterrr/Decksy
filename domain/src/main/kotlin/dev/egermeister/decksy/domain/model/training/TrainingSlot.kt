@@ -12,4 +12,5 @@ data class TrainingSlot(
     val localDate: LocalDate?,
     val attempt: Long,
     val undoAvailable: Boolean = false,
+    val hintRevealed: Boolean = false,
 )

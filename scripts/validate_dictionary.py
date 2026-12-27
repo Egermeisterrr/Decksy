@@ -42,7 +42,7 @@ def validate_card(card, label):
     if not isinstance(card, dict):
         raise ValueError(f"{label}: expected a JSON object")
     missing = CARD_FIELDS - card.keys()
-    extra = card.keys() - CARD_FIELDS
+    extra = card.keys() - CARD_FIELDS - {"reverseHint"}
     if missing or extra:
         raise ValueError(f"{label}: missing fields {sorted(missing)}, unexpected fields {sorted(extra)}")
     for key, value in card.items():

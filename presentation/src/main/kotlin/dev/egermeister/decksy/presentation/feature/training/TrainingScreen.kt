@@ -54,6 +54,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.egermeister.decksy.domain.model.deck.DeckCard
 import dev.egermeister.decksy.domain.model.training.Answer
+import dev.egermeister.decksy.domain.model.training.Direction
+import dev.egermeister.decksy.domain.model.training.TrainingSlot
 import dev.egermeister.decksy.presentation.R
 import dev.egermeister.decksy.presentation.designsystem.StudyColors
 
@@ -90,10 +92,14 @@ internal fun TrainingScreen(
             label = "Next card",
         ) { slot ->
             // Outgoing content keeps its original identity; stale actions are rejected by the model.
-            val card = session.slots[slot.index].content
-            Flashcard(card, state.back && slot == identity, !state.busy, {
-                intent(TrainingIntent.Flip(slot))
-            }) {
+            val item = session.slots[slot.index]
+            Flashcard(
+                item,
+                state.back && slot == identity,
+                !state.busy && slot == identity,
+                { intent(TrainingIntent.Flip(slot)) },
+                revealHint = { intent(TrainingIntent.RevealHint(slot)) },
+            ) {
                 CardSpeaker(speak, enabled = slot == identity, unavailable = speechUnavailable && slot == identity)
             }
         }
@@ -156,12 +162,14 @@ private fun Modifier.flipOnClick(enabled: Boolean, flip: (() -> Unit)?): Modifie
 
 @Composable
 internal fun Flashcard(
-    card: DeckCard,
+    slot: TrainingSlot,
     back: Boolean,
     enabled: Boolean,
     flip: (() -> Unit)?,
+    revealHint: () -> Unit = {},
     speaker: @Composable () -> Unit,
 ) {
+    val card = slot.content
     val angle by animateFloatAsState(if (back) FLIP_DEGREES else 0f, tween(FLIP_MILLIS), label = "Card flip")
     Box(Modifier.fillMaxWidth().padding(8.dp)) {
         Box(
@@ -184,17 +192,16 @@ internal fun Flashcard(
         ) {
             // Semantics follow the requested side immediately; the hidden answer is never composed on the front.
             Column(
-                Modifier.fillMaxWidth().heightIn(min = 360.dp).padding(28.dp),
+                Modifier.fillMaxWidth().heightIn(min = 360.dp).padding(horizontal = 16.dp, vertical = 28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
             ) {
-                Text(
-                    card.term,
-                    style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                )
-                speaker()
+                if (slot.card.direction == Direction.RU_TO_EN && !back) {
+                    RussianPrompt(card, slot.hintRevealed, enabled, revealHint)
+                } else {
+                    EnglishTerm(card.term)
+                    speaker()
+                }
                 if (back) {
                     Text(
                         card.translation,
@@ -210,6 +217,16 @@ internal fun Flashcard(
             }
         }
     }
+}
+
+@Composable
+private fun EnglishTerm(term: String) {
+    Text(
+        term,
+        style = MaterialTheme.typography.displaySmall,
+        fontWeight = FontWeight.Bold,
+        textAlign = TextAlign.Center,
+    )
 }
 
 @Composable

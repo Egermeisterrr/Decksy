@@ -89,4 +89,11 @@
     <string name="back_to_results">Back to results</string>
     <string name="previous_card">Previous</string>
     <string name="next_card">Next</string>
+    <string name="forward_mode">EN → RU</string>
+    <string name="reverse_mode">RU → EN</string>
+    <string name="mixed_mode">Mixed</string>
+    <string name="switch_mode_title">Switch practice mode?</string>
+    <string name="switch_mode_message">Your current session will end. Your progress will be saved.</string>
+    <string name="switch_mode">Switch</string>
+    <string name="hint">Hint</string>
 </resources>

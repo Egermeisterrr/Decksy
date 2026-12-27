@@ -13,6 +13,7 @@ import dev.egermeister.decksy.domain.model.settings.AppTheme
 import dev.egermeister.decksy.domain.model.settings.StudySettings
 import dev.egermeister.decksy.domain.model.training.Answer
 import dev.egermeister.decksy.domain.model.training.PlannedCard
+import dev.egermeister.decksy.domain.model.training.PracticeMode
 import dev.egermeister.decksy.domain.model.training.SlotIdentity
 import dev.egermeister.decksy.domain.model.training.StudyDay
 import dev.egermeister.decksy.domain.model.training.StudyProgress
@@ -32,6 +33,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -66,7 +68,8 @@ class ReminderSchedulerTest {
     private val clock = Clock.fixed(due, ZoneId.of("UTC"))
     private val posts = AtomicInteger()
     private val writeGuard = SettingsWriteGuard()
-    private var beforePreview: suspend () -> Unit = {}
+    private var afterEligibilityRead: suspend () -> Unit = {}
+    private var beforeSettingsRead: suspend () -> Unit = {}
     private var failReads = false
     private val sink =
         object : ReminderNotifications {
@@ -124,10 +127,10 @@ class ReminderSchedulerTest {
     }
 
     @Test
-    fun disablingWhileContentReadIsSuspendedPreventsPosting() = runBlocking<Unit> {
+    fun disablingWhileSchedulingPreventsPosting() = runBlocking<Unit> {
         val entered = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
-        beforePreview = {
+        beforeSettingsRead = {
             entered.complete(Unit)
             release.await()
         }
@@ -147,10 +150,10 @@ class ReminderSchedulerTest {
         store.edit().clear().commit()
     }
 
-    @Test fun completingGoalDuringContentReadSuppressesDelivery() = runBlocking<Unit> {
+    @Test fun completingGoalWhileSchedulingSuppressesDelivery() = runBlocking<Unit> {
         val entered = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
-        beforePreview = {
+        beforeSettingsRead = {
             entered.complete(Unit)
             release.await()
         }
@@ -167,6 +170,32 @@ class ReminderSchedulerTest {
             assertFalse(store.contains("last_notified_day"))
         } finally {
             release.complete(Unit)
+            settings.value = settings.value.copy(reminderEnabled = false)
+            scheduler().reconcile()
+            store.edit().clear().commit()
+        }
+    }
+
+    @Test fun guardCoversFinalEligibilityThroughNotificationPost() = runBlocking<Unit> {
+        val checked = CompletableDeferred<Unit>()
+        val resume = CompletableDeferred<Unit>()
+        afterEligibilityRead = {
+            checked.complete(Unit)
+            resume.await()
+        }
+        try {
+            store.edit().clear().commit()
+            val delivery = async { deliver(scheduler()) }
+            withTimeout(5_000) { checked.await() }
+            val change = async(start = CoroutineStart.UNDISPATCHED) {
+                writeGuard.withLock { posts.get() }
+            }
+            assertFalse(change.isCompleted)
+            resume.complete(Unit)
+            delivery.await()
+            assertEquals(1, change.await())
+        } finally {
+            resume.complete(Unit)
             settings.value = settings.value.copy(reminderEnabled = false)
             scheduler().reconcile()
             store.edit().clear().commit()
@@ -211,6 +240,7 @@ class ReminderSchedulerTest {
             object : SettingsRepository {
                 override val settings =
                     flow {
+                        beforeSettingsRead()
                         if (failReads) throw IOException("Read failed")
                         emit(this@ReminderSchedulerTest.settings.value)
                     }
@@ -268,9 +298,15 @@ class ReminderSchedulerTest {
 
                 override fun observeProgress(deckId: String) = progress
 
+                override suspend fun revealHint(slot: SlotIdentity): Boolean = error("Unused")
+
+                override suspend fun switchMode(deckId: String, mode: PracticeMode, confirmedSessionId: String?) =
+                    error("Unused")
+
                 override suspend fun preview(deckId: String): List<PlannedCard> {
-                    beforePreview()
-                    return listOf(PlannedCard("test", true))
+                    val cards = listOf(PlannedCard("test", true))
+                    afterEligibilityRead()
+                    return cards
                 }
             }
         return LocalReminderScheduler(

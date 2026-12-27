@@ -8,4 +8,5 @@ data class DeckCard(
     val highlight: String,
     val partOfSpeech: String,
     val level: String,
+    val reverseHint: String? = null,
 )

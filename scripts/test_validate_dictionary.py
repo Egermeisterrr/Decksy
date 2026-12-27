@@ -51,6 +51,12 @@ class DictionaryValidationTest(unittest.TestCase):
 
 
 class DictionaryVersionTest(unittest.TestCase):
+    def test_optional_reverse_hint(self):
+        self.check(dict(METADATA, version=2, cards=[dict(CARD, reverseHint="на вокзале")]))
+        for hint in ["  ", 42, None]:
+            with self.assertRaisesRegex(ValueError, "reverseHint"):
+                self.check(dict(METADATA, version=2, cards=[dict(CARD, reverseHint=hint)]))
+
     def test_future_version_can_change_editorial_counts(self):
         self.check(dict(METADATA, version=2, cards=[CARD]))
 

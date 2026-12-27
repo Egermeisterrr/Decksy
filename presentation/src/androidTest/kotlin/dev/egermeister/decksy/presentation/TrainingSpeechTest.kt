@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.egermeister.decksy.domain.model.deck.DeckCard
 import dev.egermeister.decksy.domain.model.training.Answer
+import dev.egermeister.decksy.domain.model.training.Direction
 import dev.egermeister.decksy.domain.model.training.PlannedCard
 import dev.egermeister.decksy.domain.model.training.SlotIdentity
 import dev.egermeister.decksy.domain.model.training.TrainingSession
@@ -213,6 +214,34 @@ class TrainingSpeechTest {
         compose.onNodeWithText("Previous").performScrollTo().performClick()
         compose.onNodeWithText("first").assertExists()
         compose.runOnIdle { assertEquals(listOf("first" to true, "second" to true), player.spoken) }
+    }
+
+    @Test fun mixedSpeaksOnFirstReverseRevealThenOnForwardEntry() {
+        val session = requireNotNull(sample().session)
+        val first = session.slots.first()
+        val reverse = first.copy(card = first.card.copy(direction = Direction.RU_TO_EN))
+        val mixed = session.copy(slots = listOf(reverse, session.slots.last()))
+        val state = mutableStateOf(sample().copy(session = mixed))
+        val player = FakeSpeech()
+        val claims = mutableSetOf<SlotIdentity>()
+        val factory = SpeechFactory { _, ready, _ ->
+            ready()
+            player
+        }
+        compose.setContent {
+            DecksyTheme {
+                ScreenColumn { TrainingSpeechContent(state.value, {}, claims::add, {}, factory) }
+            }
+        }
+        compose.onNodeWithText("Hint").performClick()
+        compose.runOnIdle { assertTrue(player.spoken.isEmpty()) }
+        repeat(2) {
+            compose.runOnIdle { state.value = state.value.copy(back = true) }
+            compose.runOnIdle { assertEquals(listOf("first" to false), player.spoken) }
+            compose.runOnIdle { state.value = state.value.copy(back = false) }
+        }
+        compose.runOnIdle { state.value = state.value.copy(session = mixed.copy(nextSlot = 1)) }
+        compose.runOnIdle { assertEquals(listOf("first" to false, "second" to false), player.spoken) }
     }
 
     private fun sample(): TrainingState {

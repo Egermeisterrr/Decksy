@@ -2,6 +2,7 @@ package dev.egermeister.decksy.domain.repository
 
 import dev.egermeister.decksy.domain.model.training.Answer
 import dev.egermeister.decksy.domain.model.training.PlannedCard
+import dev.egermeister.decksy.domain.model.training.PracticeMode
 import dev.egermeister.decksy.domain.model.training.SlotIdentity
 import dev.egermeister.decksy.domain.model.training.StudyDay
 import dev.egermeister.decksy.domain.model.training.StudyProgress
@@ -12,9 +13,14 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
+// The same repository owns the session snapshot and all mutations guarded by its slot identity.
+@Suppress("TooManyFunctions")
 interface TrainingRepository {
     /** Preview is advisory; start revalidates it if eligibility or due state changed. */
     suspend fun preview(deckId: String): List<PlannedCard>
+
+    /** Return false if the active session differs from the one confirmed by the learner. */
+    suspend fun switchMode(deckId: String, mode: PracticeMode, confirmedSessionId: String?): Boolean
 
     suspend fun start(deckId: String): TrainingSession?
 
@@ -32,6 +38,8 @@ interface TrainingRepository {
         combine(observeSession(sessionId), observeProgress(BUNDLED_DECK_ID)) { session, progress ->
             TrainingSnapshot(session, progress)
         }
+
+    suspend fun revealHint(slot: SlotIdentity): Boolean
 
     suspend fun submit(slot: SlotIdentity, answer: Answer): Boolean
 
