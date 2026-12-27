@@ -93,7 +93,7 @@ internal fun ReminderControls(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ReminderTimeDialog(time: LocalTime, dismiss: () -> Unit, save: (LocalTime) -> Unit) {
+internal fun ReminderTimeDialog(time: LocalTime, dismiss: () -> Unit, save: (LocalTime) -> Unit) {
     val picker = rememberTimePickerState(time.hour, time.minute, is24Hour = true)
     AlertDialog(
         onDismissRequest = dismiss,

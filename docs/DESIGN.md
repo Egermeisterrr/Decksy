@@ -42,3 +42,9 @@ Runtime captures from the UI shell, compared with the first flow panels and the 
 | Dark | [Onboarding](design/d05/onboarding-dark.png) | [Reminder on](design/d05/settings-dark.png) |
 
 These historical shell captures do not represent the implemented Home, training and results screens. See docs/qa/D08.md for later runtime evidence.
+
+## D21 settings and card flip
+
+The [light](design/d21/settings-light.png) and [dark](design/d21/settings-dark.png) settings captures supersede the earlier settings panels. Group study controls together, keep the three theme options visible under Appearance and show the installed version in About. The captures use a sample version of 1.0.0.
+
+The card rotation provides tap feedback. Keep the rounded surface free of rectangular overlays on the way [to the back](design/d21/flip-to-back.png) and [to the front](design/d21/flip-to-front.png). The speaker retains its own feedback.

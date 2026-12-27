@@ -3,6 +3,8 @@ package dev.egermeister.decksy.presentation.feature.settings
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -29,6 +31,10 @@ internal fun SettingsRoute(onboarding: Boolean, back: () -> Unit) {
     } else if (onboarding) {
         state.settings?.let { OnboardingScreen(it, model::onIntent) }
     } else {
-        SettingsScreen(state, model::onIntent, back)
+        val context = LocalContext.current
+        val version = remember(context) {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }
+        SettingsScreen(state, model::onIntent, back, version)
     }
 }
