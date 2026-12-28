@@ -234,6 +234,34 @@ class HomeTest {
         store.clear()
     }
 
+    @Test fun switchingKeepsHomeVisibleUntilTheNewPreviewArrivesAfterResume() = runTest(dispatcher) {
+        val model = model()
+        runCurrent()
+        val initial = model.state.value
+        val preview = CompletableDeferred<Unit>()
+        training.previewGate = preview
+
+        model.onIntent(HomeIntent.Select(PracticeMode.MIXED))
+        runCurrent()
+        assertEquals(initial.copy(starting = true), model.state.value)
+
+        model.onIntent(HomeIntent.Pause)
+        model.onIntent(HomeIntent.Refresh)
+        model.onIntent(HomeIntent.Start)
+        model.onIntent(HomeIntent.Select(PracticeMode.RU_TO_EN))
+        runCurrent()
+        assertEquals(0, training.starts)
+        assertEquals(initial.copy(starting = true), model.state.value)
+
+        preview.complete(Unit)
+        runCurrent()
+        assertFalse(model.state.value.starting)
+        assertEquals(PracticeMode.MIXED, model.state.value.mode)
+        assertEquals(listOf(PlannedCard("fresh", true)), model.state.value.plan)
+        store.clear()
+        runCurrent()
+    }
+
     private fun model(): HomeViewModel = HomeViewModel(training, settings, clock, CurrentZone { zone }).also {
         store.put("home", it)
         it.onIntent(HomeIntent.Refresh)
@@ -254,6 +282,7 @@ class HomeTest {
         var plan = (0..9).map { PlannedCard("$it", it < 3) }
         var failure: Exception? = null
         var gate: CompletableDeferred<Unit>? = null
+        var previewGate: CompletableDeferred<Unit>? = null
         var starts = 0
 
         override fun observeProgress(deckId: String) = progress
@@ -268,6 +297,7 @@ class HomeTest {
         }
 
         override suspend fun preview(deckId: String): List<PlannedCard> {
+            previewGate?.await()
             failure?.let { throw it }
             return plan
         }
