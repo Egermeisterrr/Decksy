@@ -39,7 +39,7 @@ internal fun PracticeSelector(state: HomeState, onIntent: (HomeIntent) -> Unit) 
             Text(
                 stringResource(label),
                 Modifier.weight(1f).clip(shape).background(if (selected) colors.primary else Color.Transparent)
-                    .selectable(selected, enabled = !state.starting, role = Role.RadioButton) {
+                    .selectable(selected, enabled = !state.busy, role = Role.RadioButton) {
                         onIntent(HomeIntent.Select(mode))
                     }.heightIn(min = 48.dp).padding(vertical = 14.dp),
                 color = if (selected) colors.onPrimary else colors.onSurface,

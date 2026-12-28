@@ -56,14 +56,15 @@ internal class HomeViewModel @Inject constructor(
                         homeSnapshot(progress, preferences.dailyGoal, date, training.preview(DECK_ID))
                     }.collect { snapshot ->
                         val state = mutableState.value
-                        val starting = state.starting && !awaitingSwitchSnapshot
+                        val switchingMode = state.switchingMode && !awaitingSwitchSnapshot
                         awaitingSwitchSnapshot = false
                         mutableState.value =
                             snapshot.copy(
                                 pendingMode = state.pendingMode?.takeIf {
                                     snapshot.activeSessionId == state.activeSessionId
                                 },
-                                starting = starting,
+                                starting = state.starting,
+                                switchingMode = switchingMode,
                                 startFailed = state.startFailed,
                             )
                     }
@@ -72,9 +73,9 @@ internal class HomeViewModel @Inject constructor(
                 } catch (error: Exception) {
                     Log.w("DecksyHome", "Could not load progress", error)
                     val state = mutableState.value
-                    val starting = state.starting && !awaitingSwitchSnapshot
+                    val switchingMode = state.switchingMode && !awaitingSwitchSnapshot
                     awaitingSwitchSnapshot = false
-                    mutableState.value = state.copy(loading = false, failed = true, starting = starting)
+                    mutableState.value = state.copy(loading = false, failed = true, switchingMode = switchingMode)
                 }
             }
     }
@@ -83,12 +84,12 @@ internal class HomeViewModel @Inject constructor(
     @Suppress("TooGenericExceptionCaught")
     private fun select(mode: PracticeMode, confirmed: Boolean = false) {
         val state = mutableState.value
-        if (state.starting || state.mode == mode) return
+        if (state.busy || state.mode == mode) return
         if (state.activeSessionId != null && !confirmed) {
             mutableState.value = state.copy(pendingMode = mode)
             return
         }
-        mutableState.value = state.copy(starting = true, pendingMode = null, startFailed = false)
+        mutableState.value = state.copy(switchingMode = true, pendingMode = null, startFailed = false)
         viewModelScope.launch {
             try {
                 training.switchMode(DECK_ID, mode, state.activeSessionId)
@@ -102,7 +103,7 @@ internal class HomeViewModel @Inject constructor(
                 mutableState.value = mutableState.value.copy(failed = true)
             } finally {
                 if (!awaitingSwitchSnapshot) {
-                    mutableState.value = mutableState.value.copy(starting = false)
+                    mutableState.value = mutableState.value.copy(switchingMode = false)
                 }
             }
         }
@@ -113,7 +114,7 @@ internal class HomeViewModel @Inject constructor(
     private fun start() {
         val state = mutableState.value
         if (state.loading || state.failed || state.pendingMode != null) return
-        if (state.starting || state.plan.isEmpty()) return
+        if (state.busy || state.plan.isEmpty()) return
         mutableState.value = state.copy(starting = true, startFailed = false)
         viewModelScope.launch {
             try {

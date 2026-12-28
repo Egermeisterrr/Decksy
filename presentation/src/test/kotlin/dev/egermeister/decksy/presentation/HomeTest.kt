@@ -243,7 +243,7 @@ class HomeTest {
 
         model.onIntent(HomeIntent.Select(PracticeMode.MIXED))
         runCurrent()
-        assertEquals(initial.copy(starting = true), model.state.value)
+        assertEquals(initial.copy(switchingMode = true), model.state.value)
 
         model.onIntent(HomeIntent.Pause)
         model.onIntent(HomeIntent.Refresh)
@@ -251,11 +251,11 @@ class HomeTest {
         model.onIntent(HomeIntent.Select(PracticeMode.RU_TO_EN))
         runCurrent()
         assertEquals(0, training.starts)
-        assertEquals(initial.copy(starting = true), model.state.value)
+        assertEquals(initial.copy(switchingMode = true), model.state.value)
 
         preview.complete(Unit)
         runCurrent()
-        assertFalse(model.state.value.starting)
+        assertFalse(model.state.value.busy)
         assertEquals(PracticeMode.MIXED, model.state.value.mode)
         assertEquals(listOf(PlannedCard("fresh", true)), model.state.value.plan)
         store.clear()

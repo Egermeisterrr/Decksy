@@ -56,14 +56,20 @@ internal fun PrimaryButton(
     label: String,
     enabled: Boolean = true,
     contentColor: Color = MaterialTheme.colorScheme.onPrimary,
+    keepColorsWhenDisabled: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val colors = ButtonDefaults.buttonColors(contentColor = contentColor)
     Button(
         onClick,
         Modifier.fillMaxWidth(),
         enabled = enabled,
         shape = RoundedCornerShape(16.dp),
-        colors = ButtonDefaults.buttonColors(contentColor = contentColor),
+        colors = if (keepColorsWhenDisabled) {
+            colors.copy(disabledContainerColor = colors.containerColor, disabledContentColor = colors.contentColor)
+        } else {
+            colors
+        },
     ) {
         Text(label, Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.titleMedium)
     }
