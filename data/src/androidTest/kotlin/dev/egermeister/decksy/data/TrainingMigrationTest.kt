@@ -9,6 +9,7 @@ import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -105,6 +106,24 @@ class TrainingMigrationTest {
         }
     }
 
+    @Test fun versionFivePreservesDeckProgressAndUsesTheBuiltInSelectionByDefault() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "migration-v5-${UUID.randomUUID()}.db"
+        createLegacyDatabase(name, 5)
+        val database = Room.databaseBuilder(context, DecksyDatabase::class.java, name).build()
+        try {
+            val deck = requireNotNull(database.deckDao().findDeck("test"))
+            assertFalse(deck.personal)
+            assertFalse(deck.selected)
+            assertTrue(database.trainingDao().progress("test").single().excluded)
+            assertEquals(1, database.trainingDao().days().single().creditedCount)
+            assertEquals("KNOWN", database.sessionDao().slots("session").single().answer)
+        } finally {
+            database.close()
+            context.deleteDatabase(name)
+        }
+    }
+
     private fun createLegacyDatabase(name: String, version: Int = 1) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
@@ -127,10 +146,15 @@ class TrainingMigrationTest {
             }
             val setup = schema.getJSONArray("setupQueries")
             for (index in 0 until setup.length()) sqlite.execSQL(setup.getString(index))
-            sqlite.execSQL("INSERT INTO decks VALUES ('test', 2, 'Test', 'en-US', 'ru-RU')")
+            sqlite.execSQL(
+                "INSERT INTO decks (deckId, contentVersion, name, sourceLanguage, targetLanguage)" +
+                    " VALUES ('test', 2, 'Test', 'en-US', 'ru-RU')",
+            )
             sqlite.execSQL(
                 """
-                INSERT INTO cards
+                INSERT INTO cards (
+                    deckId, cardId, term, translation, example, highlight, partOfSpeech, level, ordinal, retired
+                )
                 VALUES ('test', 'card', 'word', 'слово', 'An example here.', 'word', 'noun', 'A2', 0, 0)
                 """.trimIndent(),
             )

@@ -72,7 +72,7 @@ internal class LocalReminderScheduler @Inject constructor(
             val preferences = settings.settings.first()
             val currentDate = clock.instant().atZone(currentZone.get()).toLocalDate()
             val day = training.observeDay(currentDate).first()
-            val eligible = training.hasEligibleCards(DECK)
+            val eligible = training.hasEligibleCards(training.observeSelectedDeck().first()?.id ?: DECK)
             val deliveryNow = clock.instant()
             val deliveryZone = currentZone.get()
             val date = deliveryNow.atZone(deliveryZone).toLocalDate()

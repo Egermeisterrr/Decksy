@@ -1,6 +1,7 @@
 package dev.egermeister.decksy.presentation.feature.home
 
 import dev.egermeister.decksy.domain.learning.streak
+import dev.egermeister.decksy.domain.model.deck.Deck
 import dev.egermeister.decksy.domain.model.training.PlannedCard
 import dev.egermeister.decksy.domain.model.training.PracticeMode
 import dev.egermeister.decksy.domain.model.training.StudyProgress
@@ -24,6 +25,7 @@ internal data class HomeState(
     val streak: Int = 0,
     val week: List<HomeDay> = emptyList(),
     val plan: List<PlannedCard> = emptyList(),
+    val deck: Deck? = null,
 ) {
     val busy: Boolean get() = starting || switchingMode
     val goalReached: Boolean get() = count >= goal

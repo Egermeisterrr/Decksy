@@ -17,7 +17,14 @@ import dev.egermeister.decksy.presentation.feature.home.HomeScreen
 import dev.egermeister.decksy.presentation.feature.home.HomeViewModel
 
 @Composable
-internal fun HomeRoute(available: Boolean?, retry: () -> Unit, settings: () -> Unit, training: (String) -> Unit) {
+internal fun HomeRoute(
+    available: Boolean?,
+    retry: () -> Unit,
+    settings: () -> Unit,
+    training: (String) -> Unit,
+    decks: () -> Unit,
+    addCard: (String) -> Unit,
+) {
     val model = hiltViewModel<HomeViewModel>()
     val state by model.state.collectAsStateWithLifecycle()
     val openTraining by rememberUpdatedState(training)
@@ -27,7 +34,7 @@ internal fun HomeRoute(available: Boolean?, retry: () -> Unit, settings: () -> U
         onPauseOrDispose { model.onIntent(HomeIntent.Pause) }
     }
     if (available == true) {
-        HomeScreen(state, model::onIntent, settings)
+        HomeScreen(state, model::onIntent, settings, decks) { state.deck?.id?.let(addCard) }
     } else if (available == null) {
         ScreenColumn { Text(stringResource(R.string.loading)) }
     } else {

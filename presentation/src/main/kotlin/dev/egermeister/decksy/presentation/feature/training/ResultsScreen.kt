@@ -41,6 +41,7 @@ internal fun ResultsScreen(
     busy: Boolean,
     done: () -> Unit,
     more: () -> Unit,
+    nextPlanSize: Int,
     review: (Answer) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -76,7 +77,11 @@ internal fun ResultsScreen(
         }
         AnswerBreakdown(results.answers, busy, review)
         PrimaryButton(stringResource(R.string.done), enabled = !busy, onClick = done)
-        TextButton(onClick = more, enabled = !busy) { Text(stringResource(R.string.more_cards)) }
+        if (nextPlanSize > 0) {
+            TextButton(onClick = more, enabled = !busy) {
+                Text(pluralStringResource(R.plurals.more_cards, nextPlanSize, nextPlanSize))
+            }
+        }
     }
 }
 

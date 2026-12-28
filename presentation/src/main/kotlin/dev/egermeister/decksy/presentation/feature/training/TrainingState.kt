@@ -16,6 +16,7 @@ internal data class TrainingState(
     val back: Boolean = false,
     val autoPronunciation: Boolean = false,
     val results: SessionResults? = null,
+    val nextPlanSize: Int = 0,
     val nextSessionId: String? = null,
     val goHome: Boolean = false,
 ) {

@@ -17,8 +17,8 @@ The shell ViewModel imports the bundled deck through the domain `DeckRepository`
 
 ## Boundaries
 
-- Within presentation use `feature.onboarding`, `feature.home`, `feature.training` (includes results), `feature.settings`, `designsystem`, `navigation`, `mvi`, `tts`. Screens receive callbacks and immutable UI models. No direct feature-to-feature imports for navigation.
-- Domain owns DeckRepository, TrainingRepository and SettingsRepository contracts. Define a ReminderScheduler port for scheduling requests implemented in app. Prefer observable Flow for reads and suspending functions for writes. Simple preferences can use the contract directly. Put policy in use cases such as StartTraining, SubmitAnswer, UndoExclusion and ObserveHomeProgress.
+- Within presentation use `feature.onboarding`, `feature.home`, `feature.decks`, `feature.training` (includes results), `feature.settings`, `designsystem`, `navigation`, `mvi`, `tts`. Screens receive callbacks and immutable UI models. No direct feature-to-feature imports for navigation.
+- Domain owns DeckRepository, TrainingRepository and SettingsRepository contracts. DeckManagementRepository owns deck selection, personal content mutations and restoration. Define a ReminderScheduler port for scheduling requests implemented in app. Prefer observable Flow for reads and suspending functions for writes. Simple preferences can use the contract directly. Put policy in use cases such as StartTraining, SubmitAnswer, UndoExclusion and ObserveHomeProgress.
 - Inject Clock, current ZoneId provider and a testable source of randomness. Keep algorithms free of I/O. Use actual instants for intervals, calendar dates for streaks. Do not cache the system zone for the lifetime of the app.
 - Data maps storage models to domain. Use Room transactions for operations that must commit together. Do not expose DAO, Context or Entity to screens. Never assume a transaction covers DataStore and Room.
 
@@ -39,14 +39,16 @@ Own TextToSpeech at the training route via a lifecycle-aware adapter. Account fo
 
 | Table | Identity and relevant fields |
 |---|---|
-| Deck | deckId, contentVersion, sourceLanguage, targetLanguage, name, practiceMode |
+| Deck | deckId, contentVersion, sourceLanguage, targetLanguage, name, practiceMode, personal, selected |
 | Card | deckId + cardId, term, translation, example, highlight, partOfSpeech, level, ordinal, retired, reverseHint |
 | CardProgress | deckId + cardId + direction, seenAt, excluded, reviewLevel, dueAt, lastSeenAt, lastRating |
 | StudySession | sessionId, deckId, direction, status, nextSlot, startedAt, finishedAt |
 | SessionSlot | sessionId + index, unique card per session, cardId, direction, originallyNew, answer, answeredAt, localDate, undo snapshot, attempt revision, hintRevealed |
 | StudyDay | localDate, goalSnapshot, creditedCount, reminder status |
 
-`level` on Card is editorial difficulty. `reviewLevel` is the separate internal repetition state. Schema v4 adds a nullable reverse hint and defaults both deck mode and slot direction to EN_TO_RU. Schema v5 stores the letter hint on the slot, initially hidden. Undo creates a fresh attempt with its hint hidden. The session direction stores the selected mode, including MIXED. Each slot stores only its actual direction. Mode changes and ending a confirmed active session commit together in Room. ENDED sessions retain their history and cannot be resumed or graded. Instants use epoch milliseconds and local days use ISO dates. Keep schema migrations explicit and check in the [exported schemas](../data/schemas/). A goal snapshot in Room is independent of the current daily goal in Preferences DataStore. An entry created for a reminder can leave the goal unset until first credit. The snapshot write belongs to the training step.
+`level` on Card is editorial difficulty. `reviewLevel` is the separate internal repetition state. Schema v4 adds a nullable reverse hint and defaults both deck mode and slot direction to EN_TO_RU. Schema v5 stores the letter hint on the slot, initially hidden. Undo creates a fresh attempt with its hint hidden. Schema v6 adds deck ownership and selection flags whose defaults preserve existing bundled rows. The session direction stores the selected mode, including MIXED. Each slot stores only its actual direction. Mode changes and ending a confirmed active session commit together in Room. ENDED sessions retain their history and cannot be resumed or graded. Instants use epoch milliseconds and local days use ISO dates. Keep schema migrations explicit and check in the [exported schemas](../data/schemas/). A goal snapshot in Room is independent of the current daily goal in Preferences DataStore. An entry created for a reminder can leave the goal unset until first credit. The snapshot write belongs to the training step.
+
+Deck selection commits in Room, with Everyday English as the fallback when no explicit selection remains. Daily study rows are shared across decks. Card changes that affect an unfinished plan check its confirmed session ID and end it in the same transaction. Retired cards stay available to historical session references. Deleting a personal deck removes its deck-scoped rows in a single transaction, and restoration only changes the selected direction’s exclusion and due time.
 
 ### Training write path
 

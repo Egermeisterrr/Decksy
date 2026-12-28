@@ -13,8 +13,10 @@ import dev.egermeister.decksy.presentation.mvi.BaseViewModel
 import java.time.Clock
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.launch
 
 @HiltViewModel
@@ -42,18 +44,22 @@ internal class HomeViewModel @Inject constructor(
     }
 
     // Repository implementations can fail with I/O or database exceptions. Keep storage APIs out of UI.
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Suppress("TooGenericExceptionCaught")
     private fun observe() {
         observation?.cancel()
         observation =
             viewModelScope.launch {
                 try {
-                    combine(training.observeProgress(DECK_ID), settings.settings, observeLocalDate(clock, zone)) {
-                            progress,
-                            preferences,
-                            date,
-                        ->
-                        homeSnapshot(progress, preferences.dailyGoal, date, training.preview(DECK_ID))
+                    training.observeSelectedDeck().flatMapLatest { deck ->
+                        val id = deck?.id ?: BUNDLED_DECK_ID
+                        combine(training.observeProgress(id), settings.settings, observeLocalDate(clock, zone)) {
+                                progress,
+                                preferences,
+                                date,
+                            ->
+                            homeSnapshot(progress, preferences.dailyGoal, date, training.preview(id)).copy(deck = deck)
+                        }
                     }.collect { snapshot ->
                         val state = mutableState.value
                         val switchingMode = state.switchingMode && !awaitingSwitchSnapshot
@@ -61,7 +67,8 @@ internal class HomeViewModel @Inject constructor(
                         mutableState.value =
                             snapshot.copy(
                                 pendingMode = state.pendingMode?.takeIf {
-                                    snapshot.activeSessionId == state.activeSessionId
+                                    snapshot.deck?.id == state.deck?.id &&
+                                        snapshot.activeSessionId == state.activeSessionId
                                 },
                                 starting = state.starting,
                                 switchingMode = switchingMode,
@@ -92,7 +99,7 @@ internal class HomeViewModel @Inject constructor(
         mutableState.value = state.copy(switchingMode = true, pendingMode = null, startFailed = false)
         viewModelScope.launch {
             try {
-                training.switchMode(DECK_ID, mode, state.activeSessionId)
+                training.switchMode(state.deck?.id ?: BUNDLED_DECK_ID, mode, state.activeSessionId)
                 // Keep Home visible and block actions until a fresh mode and preview arrive together.
                 awaitingSwitchSnapshot = true
                 if (observation != null) observe()
@@ -118,7 +125,7 @@ internal class HomeViewModel @Inject constructor(
         mutableState.value = state.copy(starting = true, startFailed = false)
         viewModelScope.launch {
             try {
-                val session = training.start(DECK_ID)
+                val session = training.start(state.deck?.id ?: BUNDLED_DECK_ID)
                 if (session == null) {
                     observe()
                 } else {
@@ -135,9 +142,5 @@ internal class HomeViewModel @Inject constructor(
                 mutableState.value = mutableState.value.copy(starting = false)
             }
         }
-    }
-
-    private companion object {
-        const val DECK_ID = BUNDLED_DECK_ID
     }
 }

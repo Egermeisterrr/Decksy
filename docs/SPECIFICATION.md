@@ -1,6 +1,6 @@
 # Decksy · MVP specification
 
-Learn English in short offline sessions. Decksy has one bundled deck, bidirectional practice and an English interface. No accounts, network dependency, categories, quiz modes, mastery percentages or deck editing. See [visual references](DESIGN.md) and [deferred work](BACKLOG.md).
+Learn English in short offline sessions. Decksy has one bundled deck, personal decks, bidirectional practice and an English interface. No accounts, network dependency, categories, quiz modes or mastery percentages. See [visual references](DESIGN.md) and [deferred work](BACKLOG.md).
 
 ## 1. Entry and settings
 
@@ -12,8 +12,8 @@ Settings opens from the gear. Persist changes immediately. Repeat goal and remin
 
 - Today shows the local day's counted answers and goal. The ring saturates at 100%, while the number continues to 30/20 and beyond. Monday-first week dots mark completed dates only.
 - Until today's goal is reached, show yesterday's consecutive completed days and a gray flame. A missed yesterday means zero. At the threshold include today and switch to orange. Extra work never adds a second day. No flame animation. Recompute on return, date change and midnight while visible.
-- Everyday English is a noninteractive tile. Show distinct cards ever rated or excluded over the deck size and a rounded whole percentage. Do not display 100% until every card has been seen. Repetitions never increase coverage. Undo of a first exclusion can reverse coverage.
-- Choose EN → RU (default), RU → EN or Mixed below the deck tile. Remember the choice and refresh the preview. Switching away from an unfinished session requires confirmation. Cancel or dismissal leaves it intact. Confirmation ends the session and preserves only earned credit. Reuse the selected mode for 10 more cards.
+- The selected deck tile opens Decks. Show distinct cards ever rated or excluded over the selected deck size and a rounded whole percentage. Do not display 100% until every card has been seen. Repetitions never increase coverage. Undo of a first exclusion can reverse coverage.
+- Choose EN → RU (default), RU → EN or Mixed below the deck tile. Remember the choice and refresh the preview. Changing the practice mode of a deck with an unfinished session requires confirmation. Cancel or dismissal leaves it intact. Confirmation ends the session and preserves only earned credit. Reuse the selected mode for 10 more cards.
 - Preview the planned session split, e.g. `7 reviews · 3 new`. The next session must use that plan if the inputs have not changed. Keep `Start 10 cards` even when resuming an interrupted ten-card session. An active session takes precedence over generating a new one.
 - Show a loading state during first import. On failure expose Retry while preserving prior data. A fully seen deck stays playable through reviews.
 
@@ -46,8 +46,8 @@ For RU → EN, show the Russian translation and optional context on the front. H
 With auto pronunciation enabled, speak the English term once when it first appears in the slot, on entry for EN → RU and on reveal for RU → EN. Flips and recomposition must not replay speech. Manual playback always works when a voice is available. Prefer an offline en-US voice. If absent, keep learning usable and explain unavailability on tap. Stop obsolete playback and release TTS on leaving training.
 
 - Again, Hard and Got it are available only on the back. A committed rating advances exactly one slot. Persist before advancing. Reject duplicate submissions for the same slot. A failed write leaves a retryable card without adding credit.
-- Excluding is a separate action. Count it once toward the exercise, day and Seen. Keep that direction out of all later plans. Do not replace it or rate it. Keep the original three-new quota at planning time only.
-- Offer `Marked as known` with Undo. Undo restores the previous card and its earlier progress, exclusion flag and original day's counts. It cannot reverse a later answer. If this was the last slot, allow Undo on Results and restore training. No permanent recovery screen in MVP.
+- Excluding is a separate action. Count it once toward the exercise, day and Seen. Keep that direction out of later plans until restored. Do not replace it or rate it. Keep the original three-new quota at planning time only.
+- Offer `Marked as known` with Undo. Undo restores the previous card and its earlier progress, exclusion flag and original day's counts. It cannot reverse a later answer. If this was the last slot, allow Undo on Results and restore training. After the Undo window closes, restore either direction from the deck’s Excluded tab.
 - Close or Back saves the current unanswered slot and returns Home. Starting again resumes the same exercise. A completed exercise cannot be graded twice.
 
 ## 5. Spaced repetition
@@ -74,7 +74,7 @@ For every numeric result set the next due instant to answer time plus that level
 | First reaches the goal in this session | Goal reached! | Orange |
 | Goal already met before the session | Great job! | Orange |
 
-Show the day total separately from This session. Count Again, Hard and Got it, plus Already known only when positive. Their sum equals the number of committed slots. Done is always primary and returns Home. Back does the same. Secondary `10 more cards` opens a fresh exercise. Remove completed training from the back stack.
+Show the day total separately from This session. Count Again, Hard and Got it, plus Already known only when positive. Their sum equals the number of committed slots. Done is always primary and returns Home. Back does the same. The secondary action opens a fresh exercise and shows its available card count. Hide it when no cards are eligible. Remove completed training from the back stack.
 
 ## 7. Reminders
 
@@ -86,5 +86,12 @@ These details were unspecified. Use as testable defaults pending owner feedback.
 
 - Freeze a day's goal on its first credited answer. Before that, changes apply immediately. Afterward show that the new goal starts tomorrow. Preserve historical goals. Credit each answer to its local date, never move completed events when changing zone. A session crossing midnight retains order. Evaluate Results for the last answer's day.
 - During resume show the original plan split. Reopen on the unanswered front. The Undo window ends at snackbar dismissal, the next accepted action or leaving the flow. Undo can reverse a just-earned streak day.
-- With only 1–9 eligible cards shorten the exercise and use the actual count in labels. With zero, disable study and explain that no active cards remain. Do not create progress or send unusable reminders. A permanent restore list remains deferred.
+- With only 1–9 eligible cards shorten the exercise and use the actual count in labels. With zero, disable study and explain that no active cards remain. Do not create progress or send unusable reminders. An empty personal deck offers Add card.
 - Discard a reminder for an earlier calendar date. If the device starts after today's chosen time, schedule the next future occurrence. Do not send catch-up notifications. Use the first valid instant after a DST gap and only the first occurrence of an overlapping time.
+
+## 9. Deck management
+
+- Decks lists the built-in and personal decks with per-deck Seen counts. Select a row to return Home with that deck selected. Use its details action to open Cards and Excluded. Keep one unfinished session per deck and resume the selected deck’s plan.
+- Both tabs search English terms and Russian translations. Excluded lists a separate restorable entry for each excluded direction. Restoring marks that direction due immediately, keeps any prior level and leaves Seen, existing plans and daily credit intact. A restored card with no review level receives its initial level on the first rating.
+- Create, rename and delete personal decks offline. Require an English term and a Russian translation on personal cards. An example and reverse context are optional. Editing preserves identity and schedule. Replace a word by adding a new card.
+- Ask before editing or deleting a card in an unfinished plan. Confirming ends that plan and retains earned credit. Deleting a deck removes its cards, practice progress and sessions after confirmation. If it was selected, Home falls back to Everyday English. Daily credit and streak history are shared across decks and survive deletion.

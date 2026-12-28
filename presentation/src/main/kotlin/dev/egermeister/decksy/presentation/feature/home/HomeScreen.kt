@@ -20,6 +20,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,7 +40,13 @@ import dev.egermeister.decksy.presentation.designsystem.ScreenColumn
 private val CompletedFlame = Color(0xFFFF8800)
 
 @Composable
-internal fun HomeScreen(state: HomeState, onIntent: (HomeIntent) -> Unit, settings: () -> Unit) {
+internal fun HomeScreen(
+    state: HomeState,
+    onIntent: (HomeIntent) -> Unit,
+    settings: () -> Unit,
+    decks: () -> Unit = {},
+    addCard: () -> Unit = {},
+) {
     ScreenColumn(paddingSize = 16.dp, sectionGap = 12.dp) {
         HomeHeader(state, settings)
         Text(
@@ -56,9 +63,11 @@ internal fun HomeScreen(state: HomeState, onIntent: (HomeIntent) -> Unit, settin
             else -> {
                 TodayProgress(state)
                 WeekProgress(state)
-                DeckProgress(state)
+                DeckProgress(state, decks)
                 PracticeSelector(state, onIntent)
-                if (state.plan.isEmpty()) {
+                if (state.deck?.personal == true && state.total == 0) {
+                    TextButton(onClick = addCard) { Text(stringResource(R.string.add_card)) }
+                } else if (state.plan.isEmpty()) {
                     Text(stringResource(R.string.no_active_cards))
                 } else {
                     Text(
@@ -174,8 +183,10 @@ private fun WeekProgress(state: HomeState) {
 }
 
 @Composable
-private fun DeckProgress(state: HomeState) {
+private fun DeckProgress(state: HomeState, decks: () -> Unit) {
     Card(
+        onClick = decks,
+        enabled = !state.busy,
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -188,7 +199,7 @@ private fun DeckProgress(state: HomeState) {
             Image(painterResource(R.drawable.decksy_mark), null, Modifier.size(52.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    stringResource(R.string.bundled_deck_name),
+                    state.deck?.name ?: stringResource(R.string.bundled_deck_name),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
@@ -207,6 +218,7 @@ private fun DeckProgress(state: HomeState) {
                     Text(stringResource(R.string.coverage_percent, state.percent))
                 }
             }
+            Icon(painterResource(R.drawable.ic_chevron), null)
         }
     }
 }

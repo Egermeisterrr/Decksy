@@ -21,3 +21,9 @@ internal data class Training(
 internal data class Results(
     val sessionId: String,
 ) : NavKey
+
+@Serializable
+internal data object DeckList : NavKey
+
+@Serializable
+internal data class DeckDetail(val deckId: String, val addCard: Boolean = false) : NavKey

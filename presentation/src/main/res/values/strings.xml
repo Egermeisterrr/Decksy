@@ -84,7 +84,10 @@
     <string name="goal_reached">Goal reached!</string>
     <string name="great_job">Great job!</string>
     <string name="this_session">This session</string>
-    <string name="more_cards">10 more cards</string>
+    <plurals name="more_cards">
+        <item quantity="one">%d more card</item>
+        <item quantity="other">%d more cards</item>
+    </plurals>
     <string name="review_cards">Review cards</string>
     <string name="back_to_results">Back to results</string>
     <string name="previous_card">Previous</string>
@@ -96,4 +99,37 @@
     <string name="switch_mode_message">Your current session will end. Your progress will be saved.</string>
     <string name="switch_mode">Switch</string>
     <string name="hint">Hint</string>
+
+    <string name="decks">Decks</string>
+    <string name="deck_cards_tab">Cards</string>
+    <string name="new_deck">New deck</string>
+    <string name="built_in_deck">Built-in</string>
+    <string name="personal_deck">Personal</string>
+    <string name="deck_details">Details for %1$s</string>
+    <string name="deck_read_failed">Could not load decks.</string>
+    <string name="deck_unavailable">This deck is unavailable.</string>
+    <string name="deck_options">Deck options</string>
+    <string name="deck_name">Deck name</string>
+    <string name="add_card">Add card</string>
+    <string name="rename_deck">Rename deck</string>
+    <string name="delete_deck">Delete deck</string>
+    <string name="edit_card">Edit card</string>
+    <string name="edit_word">Edit %1$s</string>
+    <string name="delete_card">Delete card</string>
+    <string name="delete">Delete</string>
+    <string name="delete_card_message">Delete “%1$s” from this deck? Daily credit and streak history are kept.</string>
+    <string name="delete_deck_message">Delete “%1$s” and its cards, practice progress and sessions? Daily credit and streak history are kept.</string>
+    <string name="end_deck_session">End unfinished session?</string>
+    <string name="end_deck_session_message">This card is in an unfinished session. End that session to change the card. Recorded answers and daily credit are kept.</string>
+    <string name="end_and_continue">End session and continue</string>
+    <string name="english_term">English term</string>
+    <string name="russian_translation">Russian translation</string>
+    <string name="optional_example">English example (optional)</string>
+    <string name="optional_context">RU → EN context (optional)</string>
+    <string name="search_words">Search words</string>
+    <string name="excluded_count">Excluded (%1$d)</string>
+    <string name="restore_card">Restore</string>
+    <string name="no_excluded_cards">No excluded cards.</string>
+    <string name="no_matching_words">No matching words.</string>
+    <string name="empty_deck">This deck has no cards.</string>
 </resources>
