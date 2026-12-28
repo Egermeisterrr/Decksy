@@ -39,6 +39,7 @@ internal class HomeViewModel @Inject constructor(
             HomeIntent.Pause -> {
                 observation?.cancel()
                 observation = null
+                mutableState.value = mutableState.value.copy(refreshing = true)
             }
         }
     }
@@ -52,6 +53,10 @@ internal class HomeViewModel @Inject constructor(
             viewModelScope.launch {
                 try {
                     training.observeSelectedDeck().flatMapLatest { deck ->
+                        val state = mutableState.value
+                        if (state.deck?.id != deck?.id) {
+                            mutableState.value = state.copy(refreshing = true)
+                        }
                         val id = deck?.id ?: BUNDLED_DECK_ID
                         combine(training.observeProgress(id), settings.settings, observeLocalDate(clock, zone)) {
                                 progress,
@@ -63,16 +68,16 @@ internal class HomeViewModel @Inject constructor(
                     }.collect { snapshot ->
                         val state = mutableState.value
                         val switchingMode = state.switchingMode && !awaitingSwitchSnapshot
+                        val sameDeck = snapshot.deck?.id == state.deck?.id
                         awaitingSwitchSnapshot = false
                         mutableState.value =
                             snapshot.copy(
                                 pendingMode = state.pendingMode?.takeIf {
-                                    snapshot.deck?.id == state.deck?.id &&
-                                        snapshot.activeSessionId == state.activeSessionId
+                                    sameDeck && snapshot.activeSessionId == state.activeSessionId
                                 },
                                 starting = state.starting,
                                 switchingMode = switchingMode,
-                                startFailed = state.startFailed,
+                                startFailed = sameDeck && state.startFailed,
                             )
                     }
                 } catch (cancelled: CancellationException) {
@@ -82,7 +87,12 @@ internal class HomeViewModel @Inject constructor(
                     val state = mutableState.value
                     val switchingMode = state.switchingMode && !awaitingSwitchSnapshot
                     awaitingSwitchSnapshot = false
-                    mutableState.value = state.copy(loading = false, failed = true, switchingMode = switchingMode)
+                    mutableState.value = state.copy(
+                        loading = false,
+                        failed = true,
+                        switchingMode = switchingMode,
+                        refreshing = false,
+                    )
                 }
             }
     }

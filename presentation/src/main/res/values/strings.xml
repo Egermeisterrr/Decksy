@@ -129,6 +129,7 @@
     <string name="search_words">Search words</string>
     <string name="excluded_count">Excluded (%1$d)</string>
     <string name="restore_card">Restore</string>
+    <string name="restore_word_direction">Restore %1$s, %2$s</string>
     <string name="no_excluded_cards">No excluded cards.</string>
     <string name="no_matching_words">No matching words.</string>
     <string name="empty_deck">This deck has no cards.</string>

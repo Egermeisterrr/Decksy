@@ -1,6 +1,7 @@
 package dev.egermeister.decksy.presentation.feature.decks
 
 import android.util.Log
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.egermeister.decksy.domain.model.deck.CardChange
@@ -18,6 +19,7 @@ import kotlinx.coroutines.launch
 internal class DecksViewModel @Inject constructor(
     private val management: DeckManagementRepository,
     private val repository: DeckRepository,
+    private val saved: SavedStateHandle,
 ) : BaseViewModel<DecksState, DecksIntent, DeckDestination>(DecksState()) {
     private var target: DecksIntent.Load? = null
     private var observation: Job? = null
@@ -34,11 +36,19 @@ internal class DecksViewModel @Inject constructor(
                 management.restore(requireDeckId(), intent.entry.card.id, intent.entry.direction)
             }
             is DecksIntent.ShowDialog -> if (!state.value.busy) updateDialog(intent.dialog)
-            DecksIntent.Dismiss -> if (!state.value.busy) {
-                updateDialog((state.value.dialog as? DeckDialog.EndSession)?.previous)
-            }
+            DecksIntent.Dismiss -> dismiss()
             DecksIntent.Confirm -> state.value.dialog?.let { dialog -> write { confirm(dialog) } }
         }
+    }
+
+    private fun dismiss() {
+        if (state.value.busy) return
+        val previous = when (val dialog = state.value.dialog) {
+            is DeckDialog.EndSession -> dialog.previous
+            is DeckDialog.DeleteCard -> dialog.previous
+            else -> null
+        }
+        updateDialog(previous)
     }
 
     private fun updateDialog(dialog: DeckDialog?) {
@@ -47,7 +57,6 @@ internal class DecksViewModel @Inject constructor(
 
     @Suppress("TooGenericExceptionCaught") // Storage failures are shown with a retry action.
     private fun observe(load: DecksIntent.Load) {
-        val firstLoad = target != load
         target = load
         observation?.cancel()
         mutableState.value = state.value.copy(loading = true, readFailed = false)
@@ -59,7 +68,7 @@ internal class DecksViewModel @Inject constructor(
                         mutableState.value = state.value.copy(decks = it, loading = false)
                     }
                 } else {
-                    observeDetails(id, firstLoad && load.addCard)
+                    observeDetails(id, load.addCard)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -73,7 +82,11 @@ internal class DecksViewModel @Inject constructor(
     private suspend fun observeDetails(id: String, openEditor: Boolean) {
         combine(management.observeDeck(id), repository.observeCards(id), management.observeExcluded(id), ::DeckDetails)
             .collect {
-                val dialog = if (openEditor && state.value.loading && it.deck?.personal == true) {
+                val dialog = if (openEditor &&
+                    saved.get<Boolean>(ADD_CARD_OPENED) != true &&
+                    it.deck?.personal == true
+                ) {
+                    saved[ADD_CARD_OPENED] = true
                     DeckDialog.EditCard()
                 } else {
                     state.value.dialog
@@ -108,8 +121,8 @@ internal class DecksViewModel @Inject constructor(
                 updateDialog(null)
                 effectChannel.send(DeckDestination.Back)
             }
-            is DeckDialog.EditCard -> changeCard(CardChange.Save(dialog.id, dialog.text), dialog)
-            is DeckDialog.DeleteCard -> changeCard(CardChange.Delete(dialog.id), dialog)
+            is DeckDialog.EditCard -> changeCard(CardChange.Save(dialog.card?.id, dialog.text), dialog)
+            is DeckDialog.DeleteCard -> changeCard(CardChange.Delete(dialog.card.id), dialog)
             is DeckDialog.EndSession -> changeCard(dialog.change, dialog.previous, dialog.sessionId)
         }
     }
@@ -137,4 +150,8 @@ internal class DecksViewModel @Inject constructor(
     }
 
     private fun requireDeckId(): String = requireNotNull(target?.deckId)
+
+    private companion object {
+        const val ADD_CARD_OPENED = "add_card_opened"
+    }
 }

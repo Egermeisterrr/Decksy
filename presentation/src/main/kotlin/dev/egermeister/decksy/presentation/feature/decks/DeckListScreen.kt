@@ -75,7 +75,7 @@ private fun DeckRow(row: DeckOverview, enabled: Boolean, select: () -> Unit, det
                     Text(row.deck.name, style = MaterialTheme.typography.titleMedium)
                     Text(
                         stringResource(if (row.deck.personal) R.string.personal_deck else R.string.built_in_deck),
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelLarge,
                     )
                     Text(stringResource(R.string.seen_cards, row.seen, row.total))

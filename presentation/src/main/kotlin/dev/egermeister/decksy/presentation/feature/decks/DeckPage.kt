@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.egermeister.decksy.presentation.R
 
@@ -35,7 +36,7 @@ internal fun DeckPage(
     onIntent: (DecksIntent) -> Unit,
     modifier: Modifier = Modifier,
     action: @Composable () -> Unit = {},
-    filters: @Composable () -> Unit = {},
+    filters: (@Composable () -> Unit)? = null,
     footer: @Composable () -> Unit = {},
     content: LazyListScope.() -> Unit,
 ) {
@@ -48,7 +49,13 @@ internal fun DeckPage(
                 IconButton(onClick = back, enabled = !state.busy) {
                     Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
                 }
-                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                Text(
+                    title,
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 action()
             }
             when {
@@ -58,14 +65,17 @@ internal fun DeckPage(
                     TextButton(onClick = { onIntent(DecksIntent.Retry) }) { Text(stringResource(R.string.retry)) }
                 }
                 else -> {
-                    filters()
-                    if (state.writeFailed && state.dialog == null) Text(stringResource(R.string.save_failed))
+                    if (state.writeFailed && state.dialog == null) {
+                        Text(stringResource(R.string.save_failed), color = MaterialTheme.colorScheme.error)
+                    }
                     LazyColumn(
                         Modifier.weight(1f).fillMaxWidth().then(modifier),
                         contentPadding = PaddingValues(vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
-                        content = content,
-                    )
+                    ) {
+                        if (filters != null) item { filters() }
+                        content()
+                    }
                     footer()
                 }
             }

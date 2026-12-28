@@ -21,8 +21,11 @@ internal data class DeckDetails(val deck: Deck?, val cards: List<DeckCard>, val 
 
 internal sealed interface DeckDialog {
     data class Name(val name: String = "", val renaming: Boolean = false) : DeckDialog
-    data class EditCard(val id: String? = null, val text: CardText = CardText("", "")) : DeckDialog
-    data class DeleteCard(val id: String, val term: String) : DeckDialog
+    data class EditCard(
+        val card: DeckCard? = null,
+        val text: CardText = card?.editableText() ?: CardText("", ""),
+    ) : DeckDialog
+    data class DeleteCard(val card: DeckCard, val previous: EditCard) : DeckDialog
     data class DeleteDeck(val deck: Deck) : DeckDialog
 
     data class EndSession(

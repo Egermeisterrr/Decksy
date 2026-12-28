@@ -66,7 +66,7 @@ internal fun HomeScreen(
                 DeckProgress(state, decks)
                 PracticeSelector(state, onIntent)
                 if (state.deck?.personal == true && state.total == 0) {
-                    TextButton(onClick = addCard) { Text(stringResource(R.string.add_card)) }
+                    TextButton(onClick = addCard, enabled = !state.busy) { Text(stringResource(R.string.add_card)) }
                 } else if (state.plan.isEmpty()) {
                     Text(stringResource(R.string.no_active_cards))
                 } else {
@@ -83,7 +83,7 @@ internal fun HomeScreen(
                 PrimaryButton(
                     pluralStringResource(R.plurals.start_cards, state.plan.size, state.plan.size),
                     enabled = state.plan.isNotEmpty() && !state.busy,
-                    keepColorsWhenDisabled = state.plan.isNotEmpty() && state.switchingMode,
+                    keepColorsWhenDisabled = state.plan.isNotEmpty() && (state.switchingMode || state.refreshing),
                 ) { onIntent(HomeIntent.Start) }
             }
         }
@@ -184,12 +184,18 @@ private fun WeekProgress(state: HomeState) {
 
 @Composable
 private fun DeckProgress(state: HomeState, decks: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
     Card(
         onClick = decks,
         enabled = !state.busy,
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = colors.surface,
+            contentColor = colors.onSurface,
+            disabledContainerColor = colors.surface,
+            disabledContentColor = colors.onSurface,
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp, disabledElevation = 2.dp),
     ) {
         Row(
             Modifier.fillMaxWidth().padding(12.dp),

@@ -54,6 +54,15 @@ class LearningEngineTest {
     }
 
     @Test
+    fun firstGradeOfRestoredCardSetsInitialLevelAfterClockMovesBack() {
+        val restored = CardProgress(now.minusSeconds(500), dueAt = now.plusSeconds(60), lastSeenAt = now)
+        val result = LearningEngine.answer(restored, Answer.GOT_IT, now)
+        assertEquals(3, result.reviewLevel)
+        assertEquals(now.plus(Duration.ofDays(1)), result.dueAt)
+        assertEquals(restored.seenAt, result.seenAt)
+    }
+
+    @Test
     fun allRatingsAtEveryLevelIncludingEarlyAndDueBoundary() {
         for (rating in listOf(Answer.AGAIN, Answer.HARD, Answer.GOT_IT)) {
             val first = LearningEngine.answer(null, rating, now)

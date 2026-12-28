@@ -1,6 +1,7 @@
 package dev.egermeister.decksy.presentation
 
 import androidx.lifecycle.ViewModelStore
+import dev.egermeister.decksy.domain.model.deck.Deck
 import dev.egermeister.decksy.domain.model.settings.AppTheme
 import dev.egermeister.decksy.domain.model.settings.StudySettings
 import dev.egermeister.decksy.domain.model.training.Answer
@@ -173,6 +174,8 @@ class HomeTest {
         assertEquals(listOf("persisted-session"), effects)
         model.onIntent(HomeIntent.Pause)
         model.onIntent(HomeIntent.Refresh)
+        training.progress.value = training.progress.value.copy(activeSessionId = "persisted-session")
+        runCurrent()
         model.onIntent(HomeIntent.Select(PracticeMode.RU_TO_EN))
         assertEquals("persisted-session", model.state.value.activeSessionId)
         assertEquals(PracticeMode.RU_TO_EN, model.state.value.pendingMode)
@@ -251,13 +254,43 @@ class HomeTest {
         model.onIntent(HomeIntent.Select(PracticeMode.RU_TO_EN))
         runCurrent()
         assertEquals(0, training.starts)
-        assertEquals(initial.copy(switchingMode = true), model.state.value)
+        assertEquals(initial.copy(switchingMode = true, refreshing = true), model.state.value)
 
         preview.complete(Unit)
         runCurrent()
         assertFalse(model.state.value.busy)
         assertEquals(PracticeMode.MIXED, model.state.value.mode)
         assertEquals(listOf(PlannedCard("fresh", true)), model.state.value.plan)
+        store.clear()
+        runCurrent()
+    }
+
+    @Test fun changingDeckWhileHomeIsPausedBlocksActionsUntilTheNewPreviewArrives() = runTest(dispatcher) {
+        val model = model()
+        runCurrent()
+        val previous = model.state.value
+        model.onIntent(HomeIntent.Pause)
+        val travel = Deck("travel", 1, "Travel", "en", "ru", personal = true)
+        val preview = CompletableDeferred<Unit>()
+        training.selected.value = travel
+        training.previewGate = preview
+        training.plan = listOf(PlannedCard("ticket", true))
+
+        model.onIntent(HomeIntent.Refresh)
+        model.onIntent(HomeIntent.Start)
+        model.onIntent(HomeIntent.Select(PracticeMode.RU_TO_EN))
+        runCurrent()
+        assertEquals(previous.copy(refreshing = true), model.state.value)
+        assertEquals(0, training.starts)
+
+        preview.complete(Unit)
+        runCurrent()
+        assertEquals(travel, model.state.value.deck)
+        assertEquals(listOf(PlannedCard("ticket", true)), model.state.value.plan)
+        assertFalse(model.state.value.busy)
+        model.onIntent(HomeIntent.Start)
+        runCurrent()
+        assertEquals(travel.id, training.lastStartedDeck)
         store.clear()
         runCurrent()
     }
@@ -284,6 +317,10 @@ class HomeTest {
         var gate: CompletableDeferred<Unit>? = null
         var previewGate: CompletableDeferred<Unit>? = null
         var starts = 0
+        var lastStartedDeck: String? = null
+        val selected = MutableStateFlow<Deck?>(null)
+
+        override fun observeSelectedDeck() = selected
 
         override fun observeProgress(deckId: String) = progress
 
@@ -304,6 +341,7 @@ class HomeTest {
 
         override suspend fun start(deckId: String): TrainingSession {
             starts++
+            lastStartedDeck = deckId
             gate?.await()
             failure?.let { throw it }
             return TrainingSession("persisted-session", deckId, emptyList(), 3)

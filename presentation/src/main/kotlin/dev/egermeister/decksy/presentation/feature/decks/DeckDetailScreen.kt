@@ -3,9 +3,13 @@ package dev.egermeister.decksy.presentation.feature.decks
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
@@ -24,11 +28,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import dev.egermeister.decksy.domain.model.deck.Deck
 import dev.egermeister.decksy.domain.model.deck.DeckCard
+import dev.egermeister.decksy.domain.model.deck.ExcludedCard
 import dev.egermeister.decksy.domain.model.training.Direction
 import dev.egermeister.decksy.presentation.R
 import dev.egermeister.decksy.presentation.designsystem.PrimaryButton
@@ -42,6 +52,7 @@ internal fun DeckDetailScreen(state: DecksState, back: () -> Unit, onIntent: (De
     val needle = query.trim()
     val cards = details?.cards.orEmpty()
     val exclusions = details?.excluded.orEmpty()
+    val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     DeckPage(
         state = state,
         title = deck?.name ?: stringResource(R.string.decks),
@@ -54,7 +65,7 @@ internal fun DeckDetailScreen(state: DecksState, back: () -> Unit, onIntent: (De
             }
         },
         footer = {
-            if (deck?.personal == true && !excluded) {
+            if (deck?.personal == true && !excluded && !keyboardVisible) {
                 PrimaryButton(stringResource(R.string.add_card), enabled = !state.busy) {
                     onIntent(DecksIntent.ShowDialog(DeckDialog.EditCard()))
                 }
@@ -68,9 +79,7 @@ internal fun DeckDetailScreen(state: DecksState, back: () -> Unit, onIntent: (De
                 if (matches.isEmpty()) item { EmptyWords(exclusions.isEmpty(), R.string.no_excluded_cards) }
                 items(matches, key = { "${it.card.id}:${it.direction}" }) { entry ->
                     WordRow(entry.card, entry.direction) {
-                        Button(enabled = !state.busy, onClick = { onIntent(DecksIntent.Restore(entry)) }) {
-                            Text(stringResource(R.string.restore_card))
-                        }
+                        RestoreButton(entry, state.busy, onIntent)
                     }
                 }
             }
@@ -91,7 +100,7 @@ internal fun DeckDetailScreen(state: DecksState, back: () -> Unit, onIntent: (De
 private fun EditWordButton(card: DeckCard, busy: Boolean, onIntent: (DecksIntent) -> Unit) {
     IconButton(
         enabled = !busy,
-        onClick = { onIntent(DecksIntent.ShowDialog(DeckDialog.EditCard(card.id, card.editableText()))) },
+        onClick = { onIntent(DecksIntent.ShowDialog(DeckDialog.EditCard(card))) },
     ) {
         Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.edit_word, card.term))
     }
@@ -105,23 +114,39 @@ private fun DeckFilters(
     selectExcluded: (Boolean) -> Unit,
     search: (String) -> Unit,
 ) {
-    PrimaryTabRow(selectedTabIndex = if (excluded) 1 else 0) {
-        Tab(
-            selected = !excluded,
-            onClick = { selectExcluded(false) },
-            text = { Text(stringResource(R.string.deck_cards_tab)) },
-        )
-        Tab(selected = excluded, onClick = { selectExcluded(true) }, text = {
-            Text(stringResource(R.string.excluded_count, count))
-        })
+    val focus = LocalFocusManager.current
+    val colors = MaterialTheme.colorScheme
+    val select: (Boolean) -> Unit = {
+        focus.clearFocus()
+        selectExcluded(it)
     }
-    OutlinedTextField(
-        value = query,
-        onValueChange = search,
-        modifier = Modifier.fillMaxWidth(),
-        label = { Text(stringResource(R.string.search_words)) },
-        singleLine = true,
-    )
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        PrimaryTabRow(selectedTabIndex = if (excluded) 1 else 0) {
+            Tab(
+                selected = !excluded,
+                onClick = { select(false) },
+                selectedContentColor = colors.onSurface,
+                unselectedContentColor = colors.onSurfaceVariant,
+                text = { Text(stringResource(R.string.deck_cards_tab)) },
+            )
+            Tab(
+                selected = excluded,
+                onClick = { select(true) },
+                selectedContentColor = colors.onSurface,
+                unselectedContentColor = colors.onSurfaceVariant,
+                text = { Text(stringResource(R.string.excluded_count, count)) },
+            )
+        }
+        OutlinedTextField(
+            value = query,
+            onValueChange = search,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text(stringResource(R.string.search_words)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+        )
+    }
 }
 
 @Composable
@@ -155,10 +180,8 @@ private fun WordRow(card: DeckCard, direction: Direction? = null, action: @Compo
                 Text(card.translation)
                 if (direction != null) {
                     Text(
-                        stringResource(
-                            if (direction == Direction.EN_TO_RU) R.string.forward_mode else R.string.reverse_mode,
-                        ),
-                        color = MaterialTheme.colorScheme.primary,
+                        stringResource(direction.label),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelLarge,
                     )
                 }
@@ -167,6 +190,21 @@ private fun WordRow(card: DeckCard, direction: Direction? = null, action: @Compo
         }
     }
 }
+
+@Composable
+private fun RestoreButton(entry: ExcludedCard, busy: Boolean, onIntent: (DecksIntent) -> Unit) {
+    val label = stringResource(R.string.restore_word_direction, entry.card.term, stringResource(entry.direction.label))
+    Button(
+        enabled = !busy,
+        onClick = { onIntent(DecksIntent.Restore(entry)) },
+        modifier = Modifier.semantics { contentDescription = label },
+    ) {
+        Text(stringResource(R.string.restore_card))
+    }
+}
+
+private val Direction.label: Int
+    get() = if (this == Direction.EN_TO_RU) R.string.forward_mode else R.string.reverse_mode
 
 @Composable
 private fun EmptyWords(empty: Boolean, emptyLabel: Int) {

@@ -42,9 +42,9 @@ internal fun DeckEditor(dialog: DeckDialog, busy: Boolean, failed: Boolean, onIn
             }
         },
         dismissButton = {
-            if (dialog is DeckDialog.EditCard && dialog.id != null) {
+            if (dialog is DeckDialog.EditCard && dialog.card != null) {
                 TextButton(enabled = !busy, onClick = {
-                    edit(DeckDialog.DeleteCard(dialog.id, dialog.text.term))
+                    edit(DeckDialog.DeleteCard(dialog.card, dialog))
                 }) { Text(stringResource(R.string.delete)) }
             }
             TextButton(enabled = !busy, onClick = dismiss) { Text(stringResource(R.string.cancel)) }
@@ -55,7 +55,7 @@ internal fun DeckEditor(dialog: DeckDialog, busy: Boolean, failed: Boolean, onIn
 private val DeckDialog.title: Int
     get() = when (this) {
         is DeckDialog.Name -> if (renaming) R.string.rename_deck else R.string.new_deck
-        is DeckDialog.EditCard -> if (id == null) R.string.add_card else R.string.edit_card
+        is DeckDialog.EditCard -> if (card == null) R.string.add_card else R.string.edit_card
         is DeckDialog.DeleteCard -> R.string.delete_card
         is DeckDialog.DeleteDeck -> R.string.delete_deck
         is DeckDialog.EndSession -> R.string.end_deck_session
@@ -73,7 +73,7 @@ private fun EditorBody(dialog: DeckDialog, busy: Boolean, edit: (DeckDialog) -> 
     when (dialog) {
         is DeckDialog.Name -> EditorField(R.string.deck_name, dialog.name, busy) { edit(dialog.copy(name = it)) }
         is DeckDialog.EditCard -> CardFields(dialog.text, busy) { edit(dialog.copy(text = it)) }
-        is DeckDialog.DeleteCard -> Text(stringResource(R.string.delete_card_message, dialog.term))
+        is DeckDialog.DeleteCard -> Text(stringResource(R.string.delete_card_message, dialog.card.term))
         is DeckDialog.DeleteDeck -> Text(stringResource(R.string.delete_deck_message, dialog.deck.name))
         is DeckDialog.EndSession -> Text(stringResource(R.string.end_deck_session_message))
     }
