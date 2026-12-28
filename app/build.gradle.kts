@@ -5,7 +5,7 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-val releaseVersion = "1.0.0"
+val releaseVersion = "1.1.0"
 val (major, minor, patch) = releaseVersion.split('.').map(String::toInt)
 require(major in 1..2099 && minor in 0..999 && patch in 0..999 && releaseVersion == "$major.$minor.$patch")
 
