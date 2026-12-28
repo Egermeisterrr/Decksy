@@ -30,6 +30,7 @@ import dev.egermeister.decksy.presentation.feature.home.HomeState
 import java.io.File
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -108,10 +109,15 @@ class HomeScreenTest {
         }
         for (theme in listOf(false, true)) {
             compose.runOnIdle { dark.value = theme }
-            compose.onNodeWithText("Start 10 cards").performScrollTo()
+            val start = compose.onNodeWithText("Start 10 cards").performScrollTo()
             compose.onNodeWithText("RU → EN").assertIsSelected()
             compose.onNodeWithText("7 reviews · 3 new").assertExists()
             screenshot("practice-home-${if (theme) "dark" else "light"}.png")
+            val before = start.assertIsEnabled().captureToImage().asAndroidBitmap()
+            compose.runOnIdle { state.value = state.value.copy(switchingMode = true) }
+            val during = start.assertIsNotEnabled().captureToImage().asAndroidBitmap()
+            assertTrue(before.sameAs(during))
+            compose.runOnIdle { state.value = state.value.copy(switchingMode = false) }
         }
         compose.onNodeWithText("Mixed").performClick()
         assertEquals(HomeIntent.Select(PracticeMode.MIXED), intents.last())

@@ -73,7 +73,8 @@ internal fun HomeScreen(state: HomeState, onIntent: (HomeIntent) -> Unit, settin
                 if (state.startFailed) Text(stringResource(R.string.start_failed))
                 PrimaryButton(
                     pluralStringResource(R.plurals.start_cards, state.plan.size, state.plan.size),
-                    enabled = state.plan.isNotEmpty() && !state.starting,
+                    enabled = state.plan.isNotEmpty() && !state.busy,
+                    keepColorsWhenDisabled = state.plan.isNotEmpty() && state.switchingMode,
                 ) { onIntent(HomeIntent.Start) }
             }
         }
