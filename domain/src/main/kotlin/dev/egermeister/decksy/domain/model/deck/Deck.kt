@@ -6,4 +6,5 @@ data class Deck(
     val name: String,
     val sourceLanguage: String,
     val targetLanguage: String,
+    val personal: Boolean = false,
 )

@@ -6,7 +6,6 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.egermeister.decksy.domain.model.training.Answer
 import dev.egermeister.decksy.domain.model.training.SlotIdentity
-import dev.egermeister.decksy.domain.repository.BUNDLED_DECK_ID
 import dev.egermeister.decksy.domain.repository.SettingsRepository
 import dev.egermeister.decksy.domain.repository.TrainingRepository
 import dev.egermeister.decksy.domain.usecase.sessionResults
@@ -111,8 +110,9 @@ internal class TrainingViewModel @Inject constructor(
             viewModelScope.launch {
                 try {
                     combine(training.observeSnapshot(id), settings.settings) { snapshot, preferences ->
-                        Triple(snapshot.session, snapshot.progress, preferences)
-                    }.collect { (session, progress, preferences) ->
+                        snapshot to preferences
+                    }.collect { (snapshot, preferences) ->
+                        val session = snapshot.session
                         val state = mutableState.value
                         val changed =
                             state.session?.nextSlot != session?.nextSlot ||
@@ -124,7 +124,10 @@ internal class TrainingViewModel @Inject constructor(
                                 session = session,
                                 back = if (changed) false else state.back,
                                 autoPronunciation = preferences.autoPronunciation,
-                                results = session?.takeIf { it.completed }?.let { sessionResults(it, progress) },
+                                results = session?.takeIf { it.completed }?.let {
+                                    sessionResults(it, snapshot.progress)
+                                },
+                                nextPlanSize = snapshot.nextPlanSize,
                                 goHome = state.goHome || session == null,
                             )
                     }
@@ -218,11 +221,8 @@ internal class TrainingViewModel @Inject constructor(
                             it.completed
                         }?.let { sessionResults(it, snapshot.progress) },
                     back = if (changed) false else state.back,
+                    nextPlanSize = snapshot.nextPlanSize,
                 )
         }
-    }
-
-    private companion object {
-        const val DECK_ID = BUNDLED_DECK_ID
     }
 }

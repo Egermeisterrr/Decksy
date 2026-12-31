@@ -48,3 +48,12 @@ These historical shell captures do not represent the implemented Home, training 
 The [light](design/d21/settings-light.png) and [dark](design/d21/settings-dark.png) settings captures supersede the earlier settings panels. Group study controls together, keep the three theme options visible under Appearance and show the installed version in About. The captures use a sample version of 1.0.0.
 
 The card rotation provides tap feedback. Keep the rounded surface free of rectangular overlays on the way [to the back](design/d21/flip-to-back.png) and [to the front](design/d21/flip-to-front.png). The speaker retains its own feedback.
+
+## D13 and D14 deck management
+
+The [approved board](https://github.com/Egermeisterrr/Decksy/blob/f6def5e047061054c9e4cf9494d3b2b82e20989b/docs/design/d13-d14-deck-management.png) uses the **A · From Home** flow. Select a deck by tapping its row or open Cards and Excluded with the details icon. Personal decks add editing actions.
+
+| Theme | Decks | Excluded | Personal cards |
+|---|---|---|---|
+| Light | [Decks](design/d13-d14/decks-light.png) | [Excluded](design/d13-d14/excluded-light.png) | [Cards](design/d13-d14/personal-light.png) |
+| Dark | [Decks](design/d13-d14/decks-dark.png) | [Excluded](design/d13-d14/excluded-dark.png) | [Cards](design/d13-d14/personal-dark.png) |

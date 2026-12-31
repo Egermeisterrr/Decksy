@@ -1,5 +1,6 @@
 package dev.egermeister.decksy.domain.repository
 
+import dev.egermeister.decksy.domain.model.deck.Deck
 import dev.egermeister.decksy.domain.model.training.Answer
 import dev.egermeister.decksy.domain.model.training.PlannedCard
 import dev.egermeister.decksy.domain.model.training.PracticeMode
@@ -11,11 +12,14 @@ import dev.egermeister.decksy.domain.model.training.TrainingSnapshot
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 // The same repository owns the session snapshot and all mutations guarded by its slot identity.
 @Suppress("TooManyFunctions")
 interface TrainingRepository {
+    fun observeSelectedDeck(): Flow<Deck?> = flowOf(null)
+
     /** Preview is advisory; start revalidates it if eligibility or due state changed. */
     suspend fun preview(deckId: String): List<PlannedCard>
 

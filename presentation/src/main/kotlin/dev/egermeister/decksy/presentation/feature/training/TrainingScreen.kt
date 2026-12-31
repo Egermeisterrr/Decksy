@@ -209,8 +209,10 @@ internal fun Flashcard(
                         style = MaterialTheme.typography.headlineSmall,
                         textAlign = TextAlign.Center,
                     )
-                    HorizontalDivider()
-                    Text(highlightedExample(card), style = MaterialTheme.typography.titleLarge)
+                    if (card.example.isNotBlank()) {
+                        HorizontalDivider()
+                        Text(highlightedExample(card), style = MaterialTheme.typography.titleLarge)
+                    }
                 } else {
                     Text(stringResource(R.string.tap_to_flip), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -262,7 +264,9 @@ internal fun CardSpeaker(speak: () -> Unit, enabled: Boolean, unavailable: Boole
 internal fun highlightedExample(card: DeckCard) = buildAnnotatedString {
     append(card.example)
     val index = card.example.indexOf(card.highlight)
-    if (index >= 0) addStyle(SpanStyle(fontWeight = FontWeight.Bold), index, index + card.highlight.length)
+    if (card.highlight.isNotEmpty() && index >= 0) {
+        addStyle(SpanStyle(fontWeight = FontWeight.Bold), index, index + card.highlight.length)
+    }
 }
 
 internal fun answerLabel(answer: Answer): Int = when (answer) {

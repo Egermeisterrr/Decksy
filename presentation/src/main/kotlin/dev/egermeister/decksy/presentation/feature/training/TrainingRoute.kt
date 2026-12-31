@@ -84,7 +84,13 @@ internal fun TrainingRoute(
                         if (filter != null) {
                             SessionReview(state, filter, closeReview, scroll)
                         } else {
-                            ResultsScreen(it, state.busy, exit, { model.onIntent(TrainingIntent.Continue) }) { answer ->
+                            ResultsScreen(
+                                it,
+                                state.busy,
+                                exit,
+                                { model.onIntent(TrainingIntent.Continue) },
+                                state.nextPlanSize,
+                            ) { answer ->
                                 review = answer
                             }
                         }

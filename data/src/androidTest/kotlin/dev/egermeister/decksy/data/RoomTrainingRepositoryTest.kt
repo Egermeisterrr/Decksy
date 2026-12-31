@@ -442,7 +442,7 @@ class RoomTrainingRepositoryTest {
         assertEquals("older", sessions.active(DECK)?.sessionId)
         assertEquals("z", sessions.session("z")?.sessionId)
         assertNull(sessions.session("missing"))
-        assertTrue(sessions.hasOtherActive("older"))
+        assertTrue(sessions.hasOtherActive("older", DECK))
         sessions.save(template.copy(sessionId = "older", status = "COMPLETED", startedAt = 50))
         assertEquals("a", sessions.active(DECK)?.sessionId)
         assertNull(sessions.active("missing"))

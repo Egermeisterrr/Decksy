@@ -114,10 +114,17 @@ class HomeScreenTest {
             compose.onNodeWithText("7 reviews · 3 new").assertExists()
             screenshot("practice-home-${if (theme) "dark" else "light"}.png")
             val before = start.assertIsEnabled().captureToImage().asAndroidBitmap()
+            val deck = compose.onNodeWithText("Everyday English").performScrollTo()
+            val tileBefore = deck.assertIsEnabled().captureToImage().asAndroidBitmap()
             compose.runOnIdle { state.value = state.value.copy(switchingMode = true) }
-            val during = start.assertIsNotEnabled().captureToImage().asAndroidBitmap()
+            assertTrue(tileBefore.sameAs(deck.assertIsNotEnabled().captureToImage().asAndroidBitmap()))
+            val during = start.performScrollTo().assertIsNotEnabled().captureToImage().asAndroidBitmap()
             assertTrue(before.sameAs(during))
-            compose.runOnIdle { state.value = state.value.copy(switchingMode = false) }
+            compose.runOnIdle { state.value = state.value.copy(switchingMode = false, refreshing = true) }
+            assertTrue(before.sameAs(start.assertIsNotEnabled().captureToImage().asAndroidBitmap()))
+            val tileDuringRefresh = deck.performScrollTo().assertIsNotEnabled().captureToImage().asAndroidBitmap()
+            assertTrue(tileBefore.sameAs(tileDuringRefresh))
+            compose.runOnIdle { state.value = state.value.copy(refreshing = false) }
         }
         compose.onNodeWithText("Mixed").performClick()
         assertEquals(HomeIntent.Select(PracticeMode.MIXED), intents.last())

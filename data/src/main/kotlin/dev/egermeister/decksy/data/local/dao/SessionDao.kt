@@ -30,8 +30,12 @@ internal interface SessionDao {
     )
     suspend fun active(deckId: String): StudySessionEntity?
 
-    @Query("SELECT EXISTS(SELECT 1 FROM study_sessions WHERE sessionId != :id AND status = 'ACTIVE')")
-    suspend fun hasOtherActive(id: String): Boolean
+    @Query(
+        """
+        SELECT EXISTS(SELECT 1 FROM study_sessions WHERE deckId = :deckId AND sessionId != :id AND status = 'ACTIVE')
+        """,
+    )
+    suspend fun hasOtherActive(id: String, deckId: String): Boolean
 
     @Query("SELECT * FROM session_slots WHERE sessionId = :id ORDER BY slotIndex")
     suspend fun slots(id: String): List<SessionSlotEntity>

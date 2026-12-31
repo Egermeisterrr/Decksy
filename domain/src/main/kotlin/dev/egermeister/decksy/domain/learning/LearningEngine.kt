@@ -35,7 +35,7 @@ object LearningEngine {
                 Answer.GOT_IT -> if (oldLevel == null) 3 else minOf(8, oldLevel + 1)
                 Answer.KNOWN -> error("Handled above")
             }
-        val earlySuccess = answer == Answer.GOT_IT && previous?.dueAt?.isAfter(now) == true
+        val earlySuccess = oldLevel != null && answer == Answer.GOT_IT && previous?.dueAt?.isAfter(now) == true
         return CardProgress(
             seenAt = previous?.seenAt ?: now,
             reviewLevel = if (earlySuccess) oldLevel else level,

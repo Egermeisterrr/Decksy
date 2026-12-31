@@ -87,7 +87,7 @@ class TrainingScreenTest {
                                 }
                             }, { speech++ }, {})
                         } else {
-                            ResultsScreen(summary, false, { done++ }, { more++ }, {})
+                            ResultsScreen(summary, false, { done++ }, { more++ }, 10, {})
                         }
                     }
                 }
@@ -161,7 +161,7 @@ class TrainingScreenTest {
                     ScreenColumn {
                         val answer = filter.value
                         if (answer == null) {
-                            ResultsScreen(summary.value, false, {}, {}) { filter.value = it }
+                            ResultsScreen(summary.value, false, {}, {}, 10) { filter.value = it }
                         } else {
                             SessionReview(state, answer, { filter.value = null }, rememberScrollState())
                         }

@@ -1,6 +1,7 @@
 package dev.egermeister.decksy.presentation.feature.home
 
 import dev.egermeister.decksy.domain.learning.streak
+import dev.egermeister.decksy.domain.model.deck.Deck
 import dev.egermeister.decksy.domain.model.training.PlannedCard
 import dev.egermeister.decksy.domain.model.training.PracticeMode
 import dev.egermeister.decksy.domain.model.training.StudyProgress
@@ -16,6 +17,7 @@ internal data class HomeState(
     val failed: Boolean = false,
     val starting: Boolean = false,
     val switchingMode: Boolean = false,
+    val refreshing: Boolean = false,
     val startFailed: Boolean = false,
     val count: Int = 0,
     val goal: Int = 20,
@@ -24,8 +26,9 @@ internal data class HomeState(
     val streak: Int = 0,
     val week: List<HomeDay> = emptyList(),
     val plan: List<PlannedCard> = emptyList(),
+    val deck: Deck? = null,
 ) {
-    val busy: Boolean get() = starting || switchingMode
+    val busy: Boolean get() = starting || switchingMode || refreshing
     val goalReached: Boolean get() = count >= goal
     val dailyFraction: Float get() = (count.toFloat() / goal).coerceIn(0f, 1f)
     val coverage: Float get() = if (total == 0) 0f else (seen.toFloat() / total).coerceIn(0f, 1f)

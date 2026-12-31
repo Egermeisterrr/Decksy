@@ -2,9 +2,7 @@
 
 ## Deck management
 
-- Create, rename and delete personal decks. Add and edit cards, then choose a deck on Home to start practicing.
-- Search the list of excluded words and return cards to practice. Restored cards still count toward deck coverage.
-- Decide how edits affect an unfinished session and when a restored card should appear again.
+[Deck selection, personal decks and exclusion restoration](SPECIFICATION.md#9-deck-management) are covered by the product specification.
 
 ## Bulk word import
 

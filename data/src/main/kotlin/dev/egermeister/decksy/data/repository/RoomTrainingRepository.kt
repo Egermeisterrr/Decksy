@@ -32,6 +32,7 @@ import java.time.ZoneId
 import java.util.UUID
 import kotlin.random.Random
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
@@ -49,6 +50,9 @@ internal class RoomTrainingRepository(
     private val dao = database.trainingDao()
     private val sessions = database.sessionDao()
     private var cachedPlan: Pair<List<Candidate>, List<PlannedCard>>? = null
+
+    override fun observeSelectedDeck() = database.deckManagementDao().observeSelected(BUNDLED_DECK_ID)
+        .map { it?.toDomain() }.distinctUntilChanged()
 
     override suspend fun preview(deckId: String): List<PlannedCard> = database.withTransaction {
         sessions.active(deckId)?.let { return@withTransaction it.toDomain().slots.map { slot -> slot.card } }
@@ -135,17 +139,22 @@ internal class RoomTrainingRepository(
             "cards",
             "card_progress",
             "study_days",
+            "decks",
         ).map {
             database.withTransaction {
                 val session = sessions.session(sessionId)
+                    ?.takeUnless { it.status == SessionStatus.ENDED.name }
+                val deckId = session?.deckId ?: BUNDLED_DECK_ID
                 TrainingSnapshot(
-                    session?.takeUnless { it.status == SessionStatus.ENDED.name }?.toDomain(),
-                    progress(
-                        session?.deckId ?: dev.egermeister.decksy.domain.repository.BUNDLED_DECK_ID,
-                    ),
+                    session?.toDomain(),
+                    progress(deckId),
+                    nextPlanSize = if (session?.status == SessionStatus.COMPLETED.name) nextPlanSize(deckId) else 0,
                 )
             }
         }
+
+    private suspend fun nextPlanSize(deckId: String): Int =
+        sessions.active(deckId)?.let { sessions.slotCount(it.sessionId) } ?: plan(deckId).size
 
     private suspend fun progress(deckId: String) = StudyProgress(
         dao.seen(deckId),
@@ -206,8 +215,9 @@ internal class RoomTrainingRepository(
     override suspend fun undoExclusion(slot: SlotIdentity): Boolean = writeGuard.withLock {
         database.withTransaction {
             val session = sessions.session(slot.sessionId) ?: return@withTransaction false
+            if (session.status == SessionStatus.ENDED.name) return@withTransaction false
             if (session.nextSlot != slot.index + 1) return@withTransaction false
-            if (sessions.hasOtherActive(session.sessionId)) return@withTransaction false
+            if (sessions.hasOtherActive(session.sessionId, session.deckId)) return@withTransaction false
             val current = sessions.slot(slot.sessionId, slot.index) ?: return@withTransaction false
             if (current.cardId != slot.cardId ||
                 current.attempt != slot.attempt ||

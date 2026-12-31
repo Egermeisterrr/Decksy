@@ -21,6 +21,7 @@ import dev.egermeister.decksy.presentation.R
 import dev.egermeister.decksy.presentation.designsystem.PrimaryButton
 import dev.egermeister.decksy.presentation.designsystem.ScreenColumn
 import dev.egermeister.decksy.presentation.designsystem.theme.DecksyTheme
+import dev.egermeister.decksy.presentation.feature.decks.DecksRoute
 import dev.egermeister.decksy.presentation.feature.home.HomeRoute
 import dev.egermeister.decksy.presentation.feature.settings.SettingsRoute
 import dev.egermeister.decksy.presentation.feature.training.TrainingRoute
@@ -89,31 +90,47 @@ private fun ShellNavigation(state: ShellState, showMessage: (String) -> Unit, re
             rememberViewModelStoreNavEntryDecorator(),
         ),
         entryProvider = { key ->
-            NavEntry(key) {
-                when (key) {
-                    Onboarding, Settings ->
-                        SettingsRoute(key == Onboarding) {
-                            if (stack.lastOrNull() == Settings) stack.removeLastOrNull()
-                        }
-                    Home ->
-                        HomeRoute(
-                            currentState.deckAvailable,
-                            retry,
-                            settings = { if (stack.lastOrNull() == Home) stack.add(Settings) },
-                            training = { id -> if (stack.lastOrNull() == Home) stack.add(Training(id)) },
-                        )
-                    is Training, is Results -> {
-                        StudyRoute(key, home) { destination ->
-                            if (stack.lastOrNull() == key) {
-                                stack.removeLastOrNull()
-                                stack.add(destination)
-                            }
-                        }
-                    }
-                }
-            }
+            NavEntry(key) { ShellDestination(key, currentState, stack, retry, home) }
         },
     )
+}
+
+@Composable
+private fun ShellDestination(
+    key: NavKey,
+    state: ShellState,
+    stack: MutableList<NavKey>,
+    retry: () -> Unit,
+    home: () -> Unit,
+) {
+    val back = {
+        if (stack.lastOrNull() == key) stack.removeLastOrNull()
+        Unit
+    }
+    val open: (NavKey) -> Unit = { if (stack.lastOrNull() == key) stack.add(it) }
+    when (key) {
+        Onboarding, Settings -> SettingsRoute(key == Onboarding) {
+            if (key == Settings) back()
+        }
+        Home -> HomeRoute(
+            state.deckAvailable,
+            retry,
+            settings = { open(Settings) },
+            training = { open(Training(it)) },
+            decks = { open(DeckList) },
+            addCard = { open(DeckDetail(it, addCard = true)) },
+        )
+        DeckList, is DeckDetail -> {
+            val detail = key as? DeckDetail
+            DecksRoute(detail?.deckId, detail?.addCard == true, back, details = { open(DeckDetail(it)) })
+        }
+        is Training, is Results -> StudyRoute(key, home) { destination ->
+            if (stack.lastOrNull() == key) {
+                back()
+                stack.add(destination)
+            }
+        }
+    }
 }
 
 @Composable
