@@ -16,9 +16,12 @@ data class CardText(
 }
 
 sealed interface CardChange {
-    val cardId: String?
+    val cardId: String
 
-    data class Save(override val cardId: String?, val text: CardText) : CardChange
+    /** Reuse the same ID when retrying a draft, including after process recreation. */
+    data class Create(override val cardId: String, val text: CardText) : CardChange
+
+    data class Edit(override val cardId: String, val text: CardText) : CardChange
 
     data class Delete(override val cardId: String) : CardChange
 }

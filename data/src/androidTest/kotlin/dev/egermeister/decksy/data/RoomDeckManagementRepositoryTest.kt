@@ -66,6 +66,25 @@ class RoomDeckManagementRepositoryTest {
     }
 
     @Test
+    fun replayedCreateAfterRestartDoesNotDuplicateOverwriteOrReviveTheCard() = runBlocking {
+        val deck = personalDeck("Travel")
+        val create = CardChange.Create("draft", CardText("ticket", "билет"))
+        assertEquals(CardChangeResult.Saved, decks.changeCard(deck, create))
+        database.close()
+        open()
+        val edit = CardChange.Edit(create.cardId, CardText("pass", "пропуск"))
+        assertEquals(CardChangeResult.Saved, decks.changeCard(deck, edit))
+        val session = requireNotNull(training.start(deck))
+        assertEquals(CardChangeResult.Saved, decks.changeCard(deck, create))
+        assertEquals(session, training.start(deck))
+        val cards = database.deckDao().observeActiveCards(deck)
+        assertEquals("pass", cards.first().single().term)
+        assertEquals(CardChangeResult.Saved, decks.changeCard(deck, CardChange.Delete(create.cardId), session.id))
+        assertEquals(CardChangeResult.Saved, decks.changeCard(deck, create))
+        assertTrue(cards.first().isEmpty())
+    }
+
+    @Test
     fun lastCardDeletionWaitsForReminderDeliveryAfterEligibilityCheck() = runBlocking {
         val deck = personalDeck("Travel", "ticket")
         assertTrue(decks.select(deck))
@@ -160,15 +179,15 @@ class RoomDeckManagementRepositoryTest {
         assertEquals(firstPlan, training.start(first))
         assertEquals(secondPlan, training.start(second))
 
-        val edit = CardChange.Save(initial.identity().cardId, CardText("updated", "новый", "Updated word.", "context"))
+        val edit = CardChange.Edit(initial.identity().cardId, CardText("updated", "новый", "Updated word.", "context"))
         val confirmation = CardChangeResult.ConfirmEndSession(firstPlan.id)
         assertEquals(confirmation, decks.changeCard(first, edit))
         assertEquals(confirmation, decks.changeCard(first, edit, secondPlan.id))
         assertEquals(firstPlan, training.start(first))
         assertEquals(CardChangeResult.Saved, decks.changeCard(first, edit, firstPlan.id))
         assertNull(training.observeSession(firstPlan.id).first())
-        val editedId = requireNotNull(edit.cardId)
-        assertEquals("updated", database.deckManagementDao().card(first, editedId)?.term)
+        val editedId = edit.cardId
+        assertEquals("updated", database.deckManagementDao().cardIncludingRetired(first, editedId)?.term)
         assertEquals(3, database.trainingDao().progress(first, editedId, Direction.EN_TO_RU.name)?.reviewLevel)
         assertEquals(1, training.observeProgress(first).first().seen)
         assertEquals(0, training.observeProgress(second).first().seen)
@@ -187,7 +206,7 @@ class RoomDeckManagementRepositoryTest {
         assertNull(training.start(personal))
         assertEquals(
             CardChangeResult.Saved,
-            decks.changeCard(personal, CardChange.Save(null, CardText("seat", "место"))),
+            decks.changeCard(personal, CardChange.Create("seat", CardText("seat", "место"))),
         )
         val plan = requireNotNull(training.start(personal))
         assertTrue(training.submit(plan.identity(), Answer.GOT_IT))
@@ -198,7 +217,7 @@ class RoomDeckManagementRepositoryTest {
         assertFalse(decks.rename(BUNDLED_DECK_ID, "Other"))
         assertEquals(
             CardChangeResult.Unavailable,
-            decks.changeCard(BUNDLED_DECK_ID, CardChange.Save(null, CardText("seat", "место"))),
+            decks.changeCard(BUNDLED_DECK_ID, CardChange.Create("seat", CardText("seat", "место"))),
         )
         assertFalse(decks.delete(BUNDLED_DECK_ID))
         assertTrue(decks.delete(personal))
@@ -223,7 +242,8 @@ class RoomDeckManagementRepositoryTest {
 
     private suspend fun personalDeck(name: String, vararg terms: String): String = decks.create(name).also { id ->
         terms.forEach { term ->
-            assertEquals(CardChangeResult.Saved, decks.changeCard(id, CardChange.Save(null, CardText(term, "слово"))))
+            val create = CardChange.Create(UUID.randomUUID().toString(), CardText(term, "слово"))
+            assertEquals(CardChangeResult.Saved, decks.changeCard(id, create))
         }
     }
 

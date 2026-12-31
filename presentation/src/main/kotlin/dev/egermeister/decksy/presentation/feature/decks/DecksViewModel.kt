@@ -115,7 +115,7 @@ internal class DecksViewModel @Inject constructor(
                 updateDialog(null)
                 effectChannel.send(DeckDestination.Back)
             }
-            is DeckDialog.EditCard -> changeCard(CardChange.Save(dialog.card?.id, dialog.text), dialog)
+            is DeckDialog.EditCard -> changeCard(draft.change(dialog), dialog)
             is DeckDialog.DeleteCard -> changeCard(CardChange.Delete(dialog.card.id), dialog)
             is DeckDialog.EndSession -> changeCard(dialog.change, dialog.previous, dialog.sessionId)
         }

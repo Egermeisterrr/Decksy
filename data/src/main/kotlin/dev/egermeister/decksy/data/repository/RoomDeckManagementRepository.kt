@@ -84,10 +84,14 @@ internal class RoomDeckManagementRepository @Inject constructor(
         confirmedSessionId: String?,
     ): CardChangeResult = eligibilityTransaction {
         if (decks.findDeck(deckId)?.personal != true) return@eligibilityTransaction CardChangeResult.Unavailable
-        val existing = change.cardId?.let {
-            dao.card(deckId, it) ?: return@eligibilityTransaction CardChangeResult.Unavailable
+        val existing = dao.cardIncludingRetired(deckId, change.cardId)
+        if (change is CardChange.Create) {
+            // A replay must never overwrite a later edit, revive a deleted card or end a session.
+            if (existing == null) saveCard(deckId, change.cardId, dao.nextOrdinal(deckId), change.text)
+            return@eligibilityTransaction CardChangeResult.Saved
         }
-        val active = existing?.let { dao.activeSessionWithCard(deckId, it.cardId) }
+        if (existing == null || existing.retired) return@eligibilityTransaction CardChangeResult.Unavailable
+        val active = dao.activeSessionWithCard(deckId, existing.cardId)
         if (active != null && active.sessionId != confirmedSessionId) {
             return@eligibilityTransaction CardChangeResult.ConfirmEndSession(active.sessionId)
         }
@@ -95,31 +99,30 @@ internal class RoomDeckManagementRepository @Inject constructor(
             database.sessionDao().save(active.copy(status = SessionStatus.ENDED.name, finishedAt = clock.millis()))
             dao.clearSessionUndo(active.sessionId)
         }
-        when (change) {
-            is CardChange.Save -> saveCard(deckId, existing, change.text)
-            is CardChange.Delete -> {
-                dao.retireCard(deckId, change.cardId)
-                dao.clearCardUndo(deckId, change.cardId)
-            }
+        if (change is CardChange.Edit) {
+            saveCard(deckId, existing.cardId, existing.ordinal, change.text)
+        } else if (change is CardChange.Delete) {
+            dao.retireCard(deckId, change.cardId)
+            dao.clearCardUndo(deckId, change.cardId)
         }
         CardChangeResult.Saved
     }
 
-    private suspend fun saveCard(deckId: String, existing: CardEntity?, text: CardText) {
+    private suspend fun saveCard(deckId: String, cardId: String, ordinal: Int, text: CardText) {
         require(text.valid)
         val example = text.example.trim()
         val term = text.term.trim()
         val start = example.indexOf(term, ignoreCase = true)
         val card = CardEntity(
             deckId = deckId,
-            cardId = existing?.cardId ?: UUID.randomUUID().toString(),
+            cardId = cardId,
             term = term,
             translation = text.translation.trim(),
             example = example,
             highlight = if (start >= 0) example.substring(start, start + term.length) else "",
             partOfSpeech = "",
             level = "",
-            ordinal = existing?.ordinal ?: dao.nextOrdinal(deckId),
+            ordinal = ordinal,
             reverseHint = text.reverseHint.trim().ifEmpty { null },
         )
         decks.upsertCards(listOf(card))

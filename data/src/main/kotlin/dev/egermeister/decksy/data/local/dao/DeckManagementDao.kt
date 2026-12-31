@@ -81,8 +81,8 @@ internal interface DeckManagementDao {
     @Query("DELETE FROM decks WHERE deckId = :deckId AND personal = 1")
     suspend fun deleteDeck(deckId: String)
 
-    @Query("SELECT * FROM cards WHERE deckId = :deckId AND cardId = :cardId AND retired = 0")
-    suspend fun card(deckId: String, cardId: String): CardEntity?
+    @Query("SELECT * FROM cards WHERE deckId = :deckId AND cardId = :cardId")
+    suspend fun cardIncludingRetired(deckId: String, cardId: String): CardEntity?
 
     @Query("SELECT COALESCE(MAX(ordinal) + 1, 0) FROM cards WHERE deckId = :deckId")
     suspend fun nextOrdinal(deckId: String): Int

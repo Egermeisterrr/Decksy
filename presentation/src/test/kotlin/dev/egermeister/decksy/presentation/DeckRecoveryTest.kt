@@ -85,11 +85,42 @@ class DeckRecoveryTest {
         assertTrue(repositories.changes.isEmpty())
         restored.onIntent(DecksIntent.Confirm)
         runCurrent()
-        assertEquals(listOf(CardChange.Save(null, editor.text)), repositories.changes)
+        assertEquals(editor.text, (repositories.changes.single() as CardChange.Create).text)
         val afterSave = model(restoredState.snapshot())
         afterSave.onIntent(openEditor)
         runCurrent()
         assertNull(afterSave.state.value.dialog)
+    }
+
+    @Test fun preCommitSnapshotReusesIdentityAndSkipsAnAlreadyCommittedCreate() = runTest(dispatcher) {
+        val saved = SavedStateHandle()
+        val model = model(saved)
+        model.onIntent(openEditor)
+        runCurrent()
+        val editor = DeckDialog.EditCard(text = CardText("ticket", "билет"))
+        model.onIntent(DecksIntent.ShowDialog(editor))
+        model.onIntent(DecksIntent.Confirm)
+        val snapshot = saved.snapshot()
+        runCurrent()
+        val create = repositories.changes.single() as CardChange.Create
+
+        // A stale read can still show the editor. Retrying must use the original ID.
+        val retry = model(snapshot.snapshot())
+        retry.onIntent(openEditor)
+        runCurrent()
+        assertEquals(editor, retry.state.value.dialog)
+        retry.onIntent(DecksIntent.Confirm)
+        runCurrent()
+        assertEquals(listOf(create, create), repositories.changes)
+
+        repositories.cards = listOf(repositories.card, repositories.card.copy(id = create.cardId))
+        val restored = model(snapshot)
+        restored.onIntent(openEditor)
+        runCurrent()
+        assertNull(restored.state.value.dialog)
+        restored.onIntent(DecksIntent.Confirm)
+        runCurrent()
+        assertEquals(2, repositories.changes.size)
     }
 
     @Test fun pendingDeletionAndSessionConfirmationRestoreOnlyTheOriginalEditor() = runTest(dispatcher) {
@@ -130,6 +161,7 @@ class DeckRecoveryTest {
     private class TestDecks : DeckRepository, DeckManagementRepository {
         private val travel = Deck("travel", 1, "Travel", "en", "ru", personal = true)
         val card = DeckCard("ticket", "ticket", "билет", "", "", "", "")
+        var cards = listOf(card)
         val changes = mutableListOf<CardChange>()
         var unavailable = false
 
@@ -138,7 +170,7 @@ class DeckRecoveryTest {
             emit(travel)
         }
 
-        override fun observeCards(deckId: String) = flowOf(listOf(card))
+        override fun observeCards(deckId: String) = flowOf(cards)
 
         override fun observeExcluded(deckId: String) = flowOf(emptyList<ExcludedCard>())
 
