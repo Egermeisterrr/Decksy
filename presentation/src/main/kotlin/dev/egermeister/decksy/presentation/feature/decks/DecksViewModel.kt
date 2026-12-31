@@ -19,8 +19,9 @@ import kotlinx.coroutines.launch
 internal class DecksViewModel @Inject constructor(
     private val management: DeckManagementRepository,
     private val repository: DeckRepository,
-    private val saved: SavedStateHandle,
+    saved: SavedStateHandle,
 ) : BaseViewModel<DecksState, DecksIntent, DeckDestination>(DecksState()) {
+    private val draft = CardEditorDraft(saved)
     private var target: DecksIntent.Load? = null
     private var observation: Job? = null
 
@@ -52,6 +53,7 @@ internal class DecksViewModel @Inject constructor(
     }
 
     private fun updateDialog(dialog: DeckDialog?) {
+        draft.update(target?.deckId, dialog)
         mutableState.value = state.value.copy(dialog = dialog, writeFailed = false)
     }
 
@@ -82,15 +84,7 @@ internal class DecksViewModel @Inject constructor(
     private suspend fun observeDetails(id: String, openEditor: Boolean) {
         combine(management.observeDeck(id), repository.observeCards(id), management.observeExcluded(id), ::DeckDetails)
             .collect {
-                val dialog = if (openEditor &&
-                    saved.get<Boolean>(ADD_CARD_OPENED) != true &&
-                    it.deck?.personal == true
-                ) {
-                    saved[ADD_CARD_OPENED] = true
-                    DeckDialog.EditCard()
-                } else {
-                    state.value.dialog
-                }
+                val dialog = state.value.dialog ?: draft.restore(it, openEditor)
                 mutableState.value = state.value.copy(details = it, dialog = dialog, loading = false)
             }
     }
@@ -150,8 +144,4 @@ internal class DecksViewModel @Inject constructor(
     }
 
     private fun requireDeckId(): String = requireNotNull(target?.deckId)
-
-    private companion object {
-        const val ADD_CARD_OPENED = "add_card_opened"
-    }
 }

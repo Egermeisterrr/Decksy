@@ -9,6 +9,7 @@ import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
+import dev.egermeister.decksy.domain.model.deck.Deck
 import dev.egermeister.decksy.domain.model.settings.AppTheme
 import dev.egermeister.decksy.domain.model.settings.StudySettings
 import dev.egermeister.decksy.domain.model.training.Answer
@@ -18,6 +19,7 @@ import dev.egermeister.decksy.domain.model.training.SlotIdentity
 import dev.egermeister.decksy.domain.model.training.StudyDay
 import dev.egermeister.decksy.domain.model.training.StudyProgress
 import dev.egermeister.decksy.domain.model.training.TrainingSession
+import dev.egermeister.decksy.domain.repository.BUNDLED_DECK_ID
 import dev.egermeister.decksy.domain.repository.SettingsRepository
 import dev.egermeister.decksy.domain.repository.TrainingRepository
 import dev.egermeister.decksy.domain.settings.SettingsWriteGuard
@@ -66,6 +68,9 @@ class ReminderSchedulerTest {
     private val notifications = context.getSystemService(NotificationManager::class.java)
     private val due = Instant.parse("2030-01-01T19:00:00Z")
     private val clock = Clock.fixed(due, ZoneId.of("UTC"))
+    private var selectedDeck: Deck? = null
+    private var eligibleDeckId = BUNDLED_DECK_ID
+    private val eligibilityQueries = mutableListOf<String>()
     private val posts = AtomicInteger()
     private val writeGuard = SettingsWriteGuard()
     private var afterEligibilityRead: suspend () -> Unit = {}
@@ -77,6 +82,26 @@ class ReminderSchedulerTest {
                 posts.incrementAndGet()
             }
         }
+
+    @Test fun postsForEligiblePersonalDeckWhenBundledDeckIsEmpty() = checkPersonalDelivery(eligible = true)
+
+    @Test fun skipsEmptyPersonalDeckWhenBundledDeckIsEligible() = checkPersonalDelivery(eligible = false)
+
+    private fun checkPersonalDelivery(eligible: Boolean) = runBlocking<Unit> {
+        val personal = Deck("travel", 1, "Travel", "en", "ru", personal = true)
+        selectedDeck = personal
+        eligibleDeckId = if (eligible) personal.id else BUNDLED_DECK_ID
+        try {
+            store.edit().clear().commit()
+            deliver(scheduler())
+            assertEquals(listOf(personal.id), eligibilityQueries)
+            assertEquals(if (eligible) 1 else 0, posts.get())
+        } finally {
+            settings.value = settings.value.copy(reminderEnabled = false)
+            scheduler().reconcile()
+            store.edit().clear().commit()
+        }
+    }
 
     @Test
     fun deliveryDeduplicatesAcrossRestartAndSuppressesCompletedStaleAndDisabled() = runBlocking<Unit> {
@@ -303,11 +328,16 @@ class ReminderSchedulerTest {
                 override suspend fun switchMode(deckId: String, mode: PracticeMode, confirmedSessionId: String?) =
                     error("Unused")
 
-                override suspend fun preview(deckId: String): List<PlannedCard> {
-                    val cards = listOf(PlannedCard("test", true))
+                override fun observeSelectedDeck() = flowOf(selectedDeck)
+
+                override suspend fun hasEligibleCards(deckId: String): Boolean {
+                    eligibilityQueries.add(deckId)
+                    val eligible = deckId == eligibleDeckId
                     afterEligibilityRead()
-                    return cards
+                    return eligible
                 }
+
+                override suspend fun preview(deckId: String): List<PlannedCard> = error("Unused")
             }
         return LocalReminderScheduler(
             context,

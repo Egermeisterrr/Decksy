@@ -3,6 +3,8 @@ package dev.egermeister.decksy.presentation
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
 import dev.egermeister.decksy.domain.model.deck.CardChange
+import dev.egermeister.decksy.domain.model.deck.CardChangeResult
+import dev.egermeister.decksy.domain.model.deck.CardText
 import dev.egermeister.decksy.domain.model.deck.Deck
 import dev.egermeister.decksy.domain.model.deck.DeckCard
 import dev.egermeister.decksy.domain.model.deck.ExcludedCard
@@ -61,11 +63,65 @@ class DeckRecoveryTest {
         model.onIntent(DecksIntent.Dismiss)
         assertNull(model.state.value.dialog)
 
-        val restored = model(SavedStateHandle(saved.keys().associateWith { saved.get<Any>(it) }))
+        val restored = model(saved.snapshot())
         restored.onIntent(openEditor)
         runCurrent()
         assertNull(restored.state.value.dialog)
     }
+
+    @Test fun shortcutRestoresAllDraftFieldsAndSuccessfulSaveClearsThem() = runTest(dispatcher) {
+        val saved = SavedStateHandle()
+        val model = model(saved)
+        model.onIntent(openEditor)
+        runCurrent()
+        val editor = DeckDialog.EditCard(text = CardText("seat", "место", "My seat.", "в самолёте"))
+        model.onIntent(DecksIntent.ShowDialog(editor))
+
+        val restoredState = saved.snapshot()
+        val restored = model(restoredState)
+        restored.onIntent(openEditor)
+        runCurrent()
+        assertEquals(editor, restored.state.value.dialog)
+        assertTrue(repositories.changes.isEmpty())
+        restored.onIntent(DecksIntent.Confirm)
+        runCurrent()
+        assertEquals(listOf(CardChange.Save(null, editor.text)), repositories.changes)
+        val afterSave = model(restoredState.snapshot())
+        afterSave.onIntent(openEditor)
+        runCurrent()
+        assertNull(afterSave.state.value.dialog)
+    }
+
+    @Test fun pendingDeletionAndSessionConfirmationRestoreOnlyTheOriginalEditor() = runTest(dispatcher) {
+        val load = DecksIntent.Load("travel")
+        val saved = SavedStateHandle()
+        val model = model(saved)
+        model.onIntent(load)
+        runCurrent()
+        val card = repositories.card
+        val editor = DeckDialog.EditCard(card, CardText("draft", "черновик"))
+        model.onIntent(DecksIntent.ShowDialog(editor))
+        model.onIntent(DecksIntent.ShowDialog(DeckDialog.DeleteCard(card, editor)))
+        val deleting = saved.snapshot()
+        model.onIntent(DecksIntent.Confirm)
+        runCurrent()
+        assertTrue(model.state.value.dialog is DeckDialog.EndSession)
+
+        for (snapshot in listOf(deleting, saved.snapshot())) {
+            val restored = model(snapshot)
+            restored.onIntent(load)
+            runCurrent()
+            assertEquals(editor, restored.state.value.dialog)
+            restored.onIntent(DecksIntent.Dismiss)
+            val dismissed = model(snapshot.snapshot())
+            dismissed.onIntent(load)
+            runCurrent()
+            assertNull(dismissed.state.value.dialog)
+        }
+        assertEquals(listOf(CardChange.Delete(card.id)), repositories.changes)
+    }
+
+    private fun SavedStateHandle.snapshot() = SavedStateHandle(keys().associateWith { get<Any>(it) })
 
     private fun model(saved: SavedStateHandle) = DecksViewModel(repositories, repositories, saved).also {
         store.put("decks", it)
@@ -73,6 +129,8 @@ class DeckRecoveryTest {
 
     private class TestDecks : DeckRepository, DeckManagementRepository {
         private val travel = Deck("travel", 1, "Travel", "en", "ru", personal = true)
+        val card = DeckCard("ticket", "ticket", "билет", "", "", "", "")
+        val changes = mutableListOf<CardChange>()
         var unavailable = false
 
         override fun observeDeck(deckId: String) = flow {
@@ -80,7 +138,7 @@ class DeckRecoveryTest {
             emit(travel)
         }
 
-        override fun observeCards(deckId: String) = flowOf(emptyList<DeckCard>())
+        override fun observeCards(deckId: String) = flowOf(listOf(card))
 
         override fun observeExcluded(deckId: String) = flowOf(emptyList<ExcludedCard>())
 
@@ -98,7 +156,17 @@ class DeckRecoveryTest {
 
         override suspend fun delete(deckId: String) = error("Unused")
 
-        override suspend fun changeCard(deckId: String, change: CardChange, confirmedSessionId: String?) =
-            error("Unused")
+        override suspend fun changeCard(
+            deckId: String,
+            change: CardChange,
+            confirmedSessionId: String?,
+        ): CardChangeResult {
+            changes.add(change)
+            return if (change is CardChange.Delete) {
+                CardChangeResult.ConfirmEndSession("active")
+            } else {
+                CardChangeResult.Saved
+            }
+        }
     }
 }
