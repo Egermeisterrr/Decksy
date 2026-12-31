@@ -87,6 +87,9 @@ internal interface DeckManagementDao {
     @Query("SELECT COALESCE(MAX(ordinal) + 1, 0) FROM cards WHERE deckId = :deckId")
     suspend fun nextOrdinal(deckId: String): Int
 
+    @Query("UPDATE session_slots SET undoSnapshot = NULL WHERE deckId = :deckId AND cardId = :cardId")
+    suspend fun clearCardUndo(deckId: String, cardId: String)
+
     @Query("UPDATE cards SET retired = 1 WHERE deckId = :deckId AND cardId = :cardId")
     suspend fun retireCard(deckId: String, cardId: String)
 

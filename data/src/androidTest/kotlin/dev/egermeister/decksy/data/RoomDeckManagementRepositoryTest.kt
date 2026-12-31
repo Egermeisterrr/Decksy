@@ -2,6 +2,7 @@ package dev.egermeister.decksy.data
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
+import androidx.room.withTransaction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.egermeister.decksy.data.local.database.DecksyDatabase
@@ -18,11 +19,13 @@ import dev.egermeister.decksy.domain.model.training.PracticeMode
 import dev.egermeister.decksy.domain.model.training.SlotIdentity
 import dev.egermeister.decksy.domain.model.training.TrainingSession
 import dev.egermeister.decksy.domain.repository.BUNDLED_DECK_ID
+import dev.egermeister.decksy.domain.settings.SettingsWriteGuard
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.UUID
 import kotlin.random.Random
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
@@ -41,6 +44,7 @@ class RoomDeckManagementRepositoryTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val name = "deck-management-${UUID.randomUUID()}.db"
     private val clock = Clock.fixed(Instant.parse("2026-03-01T10:00:00Z"), ZoneOffset.UTC)
+    private val guard = SettingsWriteGuard()
     private val settings = PreferencesSettingsRepository(
         PreferenceDataStoreFactory.create { context.cacheDir.resolve("$name.preferences_pb") },
     )
@@ -51,14 +55,44 @@ class RoomDeckManagementRepositoryTest {
     @Before
     fun open() {
         database = Room.databaseBuilder(context, DecksyDatabase::class.java, name).build()
-        decks = RoomDeckManagementRepository(database, clock)
-        training = RoomTrainingRepository(database, settings, clock, { ZoneOffset.UTC }, Random(42))
+        decks = RoomDeckManagementRepository(database, clock, guard)
+        training = RoomTrainingRepository(database, settings, clock, { ZoneOffset.UTC }, Random(42), guard)
     }
 
     @After
     fun close() {
         database.close()
         context.deleteDatabase(name)
+    }
+
+    @Test
+    fun lastCardDeletionWaitsForReminderDeliveryAfterEligibilityCheck() = runBlocking {
+        val deck = personalDeck("Travel", "ticket")
+        assertTrue(decks.select(deck))
+        val cardId = training.preview(deck).single().cardId
+        val deletion = guard.withLock {
+            val selected = requireNotNull(training.observeSelectedDeck().first())
+            assertTrue(training.hasEligibleCards(selected.id))
+            val pending = async(start = CoroutineStart.UNDISPATCHED) {
+                decks.changeCard(deck, CardChange.Delete(cardId))
+            }
+            // Queue behind any transaction already submitted by the deletion, without a timing delay.
+            database.withTransaction { assertTrue(training.hasEligibleCards(selected.id)) }
+            pending
+        }
+        assertEquals(CardChangeResult.Saved, deletion.await())
+        assertFalse(training.hasEligibleCards(deck))
+    }
+
+    @Test
+    fun delayedUndoCannotReopenACompletedSessionWithADeletedCard() = runBlocking {
+        val deck = personalDeck("Travel", "ticket")
+        val slot = requireNotNull(training.start(deck)).identity()
+        assertTrue(training.submit(slot, Answer.KNOWN))
+        assertEquals(CardChangeResult.Saved, decks.changeCard(deck, CardChange.Delete(slot.cardId)))
+        assertFalse(training.undoExclusion(slot))
+        assertNull(training.start(deck))
+        assertEquals(1, training.observeProgress(deck).first().days.single().count)
     }
 
     @Test

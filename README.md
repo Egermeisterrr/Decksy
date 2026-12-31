@@ -34,6 +34,12 @@ Decksy is an offline Android flashcard app for Russian speakers learning English
 
 Future ideas are in the [backlog](docs/BACKLOG.md).
 
+## Personal decks and Android services
+
+**Backup and transfer.** Decksy stores deck names, card text, examples, hints and study progress in the same database. Depending on your Android settings, the system may copy that database to cloud backups or another device. Deleting a deck in Decksy does not erase existing backups.
+
+**Pronunciation.** Auto pronunciation is on by default for all decks. When the English term appears, Decksy passes it to your device’s text-to-speech engine for playback, including terms you write yourself. Turn off **Auto pronunciation** in Settings to use the speaker button only. Tapping the button still sends the term to the engine. Decksy selects a voice that reports offline support. The engine controls how it handles the text.
+
 ## Technology stack
 
 | Area | Technologies and role |

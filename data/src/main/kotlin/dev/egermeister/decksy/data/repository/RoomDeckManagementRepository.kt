@@ -14,6 +14,7 @@ import dev.egermeister.decksy.domain.model.deck.ExcludedCard
 import dev.egermeister.decksy.domain.model.training.Direction
 import dev.egermeister.decksy.domain.repository.BUNDLED_DECK_ID
 import dev.egermeister.decksy.domain.repository.DeckManagementRepository
+import dev.egermeister.decksy.domain.settings.SettingsWriteGuard
 import java.time.Clock
 import java.util.UUID
 import javax.inject.Inject
@@ -22,9 +23,14 @@ import kotlinx.coroutines.flow.map
 internal class RoomDeckManagementRepository @Inject constructor(
     private val database: DecksyDatabase,
     private val clock: Clock,
+    private val writeGuard: SettingsWriteGuard,
 ) : DeckManagementRepository {
     private val decks = database.deckDao()
     private val dao = database.deckManagementDao()
+
+    // Delivery holds the same guard from reading the selected deck through posting.
+    private suspend fun <T> eligibilityTransaction(action: suspend () -> T): T =
+        writeGuard.withLock { database.withTransaction(action) }
 
     override fun observeDecks() = dao.observeDecks().map { rows ->
         val selected = rows.firstOrNull { it.deck.selected }?.deck?.deckId ?: BUNDLED_DECK_ID
@@ -37,14 +43,14 @@ internal class RoomDeckManagementRepository @Inject constructor(
         rows.map { ExcludedCard(it.card.toDomain(), Direction.valueOf(it.direction)) }
     }
 
-    override suspend fun select(deckId: String): Boolean = database.withTransaction {
-        if (decks.findDeck(deckId) == null) return@withTransaction false
+    override suspend fun select(deckId: String): Boolean = eligibilityTransaction {
+        if (decks.findDeck(deckId) == null) return@eligibilityTransaction false
         dao.select(deckId)
         true
     }
 
     override suspend fun restore(deckId: String, cardId: String, direction: Direction): Boolean =
-        database.withTransaction {
+        eligibilityTransaction {
             val restored = dao.restore(deckId, cardId, direction.name, clock.millis()) == 1
             if (restored) dao.clearRestoredUndo(deckId, cardId, direction.name)
             restored
@@ -62,8 +68,8 @@ internal class RoomDeckManagementRepository @Inject constructor(
         return dao.rename(deckId, name.trim()) == 1
     }
 
-    override suspend fun delete(deckId: String): Boolean = database.withTransaction {
-        if (decks.findDeck(deckId)?.personal != true) return@withTransaction false
+    override suspend fun delete(deckId: String): Boolean = eligibilityTransaction {
+        if (decks.findDeck(deckId)?.personal != true) return@eligibilityTransaction false
         dao.deleteSlots(deckId)
         dao.deleteSessions(deckId)
         dao.deleteProgress(deckId)
@@ -76,14 +82,14 @@ internal class RoomDeckManagementRepository @Inject constructor(
         deckId: String,
         change: CardChange,
         confirmedSessionId: String?,
-    ): CardChangeResult = database.withTransaction {
-        if (decks.findDeck(deckId)?.personal != true) return@withTransaction CardChangeResult.Unavailable
+    ): CardChangeResult = eligibilityTransaction {
+        if (decks.findDeck(deckId)?.personal != true) return@eligibilityTransaction CardChangeResult.Unavailable
         val existing = change.cardId?.let {
-            dao.card(deckId, it) ?: return@withTransaction CardChangeResult.Unavailable
+            dao.card(deckId, it) ?: return@eligibilityTransaction CardChangeResult.Unavailable
         }
         val active = existing?.let { dao.activeSessionWithCard(deckId, it.cardId) }
         if (active != null && active.sessionId != confirmedSessionId) {
-            return@withTransaction CardChangeResult.ConfirmEndSession(active.sessionId)
+            return@eligibilityTransaction CardChangeResult.ConfirmEndSession(active.sessionId)
         }
         if (active != null) {
             database.sessionDao().save(active.copy(status = SessionStatus.ENDED.name, finishedAt = clock.millis()))
@@ -91,7 +97,10 @@ internal class RoomDeckManagementRepository @Inject constructor(
         }
         when (change) {
             is CardChange.Save -> saveCard(deckId, existing, change.text)
-            is CardChange.Delete -> dao.retireCard(deckId, change.cardId)
+            is CardChange.Delete -> {
+                dao.retireCard(deckId, change.cardId)
+                dao.clearCardUndo(deckId, change.cardId)
+            }
         }
         CardChangeResult.Saved
     }
